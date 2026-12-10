@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Build reference or session-bound PROTO network arm64 profile APK with strict dependency verification.
+Requires pinned Rust/Flutter on PATH, RUSTUP_TOOLCHAIN matching the frozen Rust release/host, JAVA_HOME,
+ANDROID_HOME. Uses only installed SDK/NDK/CMake; no global install. No device run.
+--output must be an absolute disposable folder outside source.
+"""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import zipfile
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib import cacheenv, common, flutter, flutterapp, tomlmini
+
+
+def stop_gradle(run, android):
+    """Best-effort cleanup must preserve a pending build/isolation exception."""
+    try:
+        run('gradle-stop', ['./gradlew', '--stop'], android, timeout=60)
+    except (RuntimeError, OSError, subprocess.TimeoutExpired):
+        print('Gradle stop failed; see gradle-stop.log', file=sys.stderr)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output', required=True)
+    parser.add_argument('--network-config', help='compiled public session config (no runtime trust overrides)')
+    args = parser.parse_args()
+    root = Path(common.ROOT)
+    out = Path(args.output).resolve()
+    if Path.cwd() != root or out == root or root in out.parents:
+        parser.error('run from repo root with output outside source')
+    caches = cacheenv.owned_build_caches(root, out)
+    if flutter.toolchain().status != 'pass' or flutterapp.check().status != 'pass':
+        parser.error('Flutter freeze/isolation failed')
+    out.mkdir(parents=True, exist_ok=True)
+    native = out / 'native'
+    env = dict(os.environ,
+               GRADLE_USER_HOME=str(out / 'gradle-cache'),
+               PUB_CACHE=os.environ.get('PUB_CACHE', str(out / 'pub-cache')))
+    def run(name, cmd, cwd=root, timeout=1200):
+        with (out / (name + '.log')).open('wb') as log:
+            p = subprocess.run(cmd, cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
+        if p.returncode:
+            raise RuntimeError(name + ' failed; see output log')
+    ndk = Path(os.environ['ANDROID_HOME']) / 'ndk/28.2.13676358'
+    native.mkdir(parents=True, exist_ok=True)
+    command = ['scripts/build-android', '--ndk', str(ndk), '--output', str(native)]
+    if args.network_config:
+        env['SIGRELAY_NETWORK_CONFIG'] = str(Path(args.network_config).resolve())
+        command += ['--network-config', env['SIGRELAY_NETWORK_CONFIG']]
+    run('native', command)
+    app = out / 'build-tree/app/flutter'
+    if app.exists():
+        shutil.rmtree(app)  # task-owned disposable build copy only
+    app.mkdir(parents=True)
+    tracked = subprocess.check_output(['git', 'ls-files', '-z', 'app/flutter'], cwd=root).split(b'\0')
+    for entry in filter(None, tracked):
+        source = root / os.fsdecode(entry)
+        target = app / source.relative_to(root / 'app/flutter')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+    destination = app / 'android/app/build/native-libs/arm64-v8a'
+    destination.mkdir(parents=True, exist_ok=True)
+    feature = 'proto-network-app' if args.network_config else 'proto-app'
+    lib = native / ('android-' + feature) / 'aarch64-linux-android/proto-app/libsigrelay_native.so'
+    shutil.copy2(lib, destination / lib.name)
+    sdk = Path(shutil.which('flutter')).resolve().parents[1]
+    wrapper = sdk / 'bin/cache/artifacts/gradle_wrapper'
+    jar = wrapper / 'gradle/wrapper/gradle-wrapper.jar'
+    if hashlib.sha256(jar.read_bytes()).hexdigest() != tomlmini.load(str(root / 'gates/toolchains.toml'))['android_app']['wrapper_jar_sha256']:
+        raise RuntimeError('wrapper checksum mismatch')
+    shutil.copy2(jar, app / 'android/gradle/wrapper/gradle-wrapper.jar')
+    for name in ('gradlew', 'gradlew.bat'):
+        shutil.copy2(wrapper / name, app / 'android' / name)
+    env['SIGRELAY_DEV_KEYSTORE'] = str(out / 'development.keystore')
+    if not Path(env['SIGRELAY_DEV_KEYSTORE']).exists():
+        run('signing', ['keytool', '-genkeypair', '-keystore', env['SIGRELAY_DEV_KEYSTORE'],
+                       '-alias', 'androiddebugkey', '-storepass', 'android', '-keypass', 'android',
+                       '-dname', 'CN=Synthetic Development,O=sigRelay,C=DE', '-keyalg', 'RSA',
+                       '-keysize', '2048', '-validity', '365'])
+    run('pub', ['flutter', 'pub', 'get', '--offline', '--enforce-lockfile'], app)
+    try:
+        run('release-isolation', ['./gradlew', '--no-daemon', '--dependency-verification', 'strict',
+                                  ':app:verifyReleaseIsolation'], app / 'android')
+        target = 'lib/network_main.dart' if args.network_config else 'lib/main.dart'
+        run('apk', ['flutter', 'build', 'apk', '--profile', '--target', target, '--target-platform', 'android-arm64', '--no-pub'], app)
+    finally:
+        stop_gradle(run, app / 'android')
+    apk = app / 'build/app/outputs/flutter-apk/app-profile.apk'
+    with zipfile.ZipFile(apk) as z:
+        libs = [p for p in z.namelist() if p.startswith('lib/')]
+        if any(not p.startswith('lib/arm64-v8a/') for p in libs) or 'lib/arm64-v8a/libsigrelay_native.so' not in libs:
+            raise RuntimeError('APK native ABI/library mismatch')
+        if args.network_config and Path(args.network_config).read_bytes() not in z.read('lib/arm64-v8a/libsigrelay_native.so'):
+            raise RuntimeError('packaged library lacks exact compiled public config')
+    aapt = Path(os.environ['ANDROID_HOME']) / 'build-tools/36.0.0/aapt'
+    debug = subprocess.run([str(aapt), 'dump', 'badging', str(apk)], capture_output=True, timeout=30)
+    if debug.returncode or b'application-debuggable' not in debug.stdout.splitlines():
+        raise RuntimeError('profile APK is not debuggable: run-as prerequisite failed')
+    shutil.copy2(apk, out / apk.name)
+    record = {'source_commit': common.run(['git', 'rev-parse', 'HEAD'])[1].decode().strip(), 'caches': caches, 'apk': apk.name, 'bytes': apk.stat().st_size,
+              'sha256': hashlib.sha256(apk.read_bytes()).hexdigest(), 'device_run': False, 'debuggable': True, 'run_as_device_verified': False,
+              'network_profile': bool(args.network_config),
+              'config_sha256': hashlib.sha256(Path(args.network_config).read_bytes()).hexdigest() if args.network_config else None}
+    (out / 'apk.json').write_text(json.dumps(record, indent=2) + '\n')
+    print(json.dumps(record))
+
+
+if __name__ == '__main__':
+    main()

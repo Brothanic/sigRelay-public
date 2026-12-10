@@ -1,0 +1,1123 @@
+# Test items per tier (process 4). Read by scripts/check. Reviewed check machinery.
+#
+# fast: every check (target 2 min warm).  full: before every merge (target 15 min).
+# long: scheduled, at milestones, and before accepting a change to a property it
+# supports (no time ceiling; a timeout is never a pass). A long item is an obligation
+# unless obligation = false; scripts/merge requires a passing run of every obligation
+# whose paths, workspace or defining machinery the change touches (trigger_workspace = false:
+# paths and machinery only; the workspace then only names the Cargo directory).
+# Fast items with paths are conditional on the changed-path comparison (except --only).
+# --full runs fast items not marked covered_in_full, plus full items. --long runs long items.
+#
+# C07 removed the frozen state machines. Full covers the entire retained workspace.
+
+# Keep the same Fast triggers and test identities in every machinery partition.
+# The primary item runs the required vector checks and picks up new modules by default.
+# The slower merge, process and end-to-end fixtures get separate 300 s watchdogs.
+[[test]]
+id = "machinery"
+tier = "fast"
+kind = "python-unittest"
+start = "scripts/tests"
+workers = 3
+exclude = ["test_merge_cleanup.", "test_merge_flow.", "test_merge_hooks.",
+           "test_merge_rebase.", "test_merge_rebase_identity.", "test_merge_train.",
+           "test_processes.", "test_ratchet_e2e.", "test_rustfmt.", "test_secrets.",
+           "test_vector_registry."]
+paths = ["scripts/", "gates/", "tools/", ".github/workflows/", "test-vectors/v2_dev_2/", "spec/v2.md",
+         "docs/regression-catalogue.json"]
+timeout = 300
+
+[[test]]
+id = "machinery-merge"
+tier = "fast"
+kind = "python-unittest"
+start = "scripts/tests"
+workers = 3
+identity_prefix = "machinery"
+include = ["test_merge_cleanup.", "test_merge_flow.", "test_merge_hooks.",
+           "test_merge_rebase.", "test_merge_rebase_identity."]
+paths = ["scripts/", "gates/", "tools/", ".github/workflows/", "test-vectors/v2_dev_2/", "spec/v2.md",
+         "docs/regression-catalogue.json"]
+timeout = 300
+
+[[test]]
+id = "machinery-merge-train"
+tier = "fast"
+kind = "python-unittest"
+start = "scripts/tests"
+workers = 1
+identity_prefix = "machinery"
+include = ["test_merge_train."]
+paths = ["scripts/", "gates/", "tools/", ".github/workflows/", "test-vectors/v2_dev_2/", "spec/v2.md",
+         "docs/regression-catalogue.json"]
+timeout = 300
+
+[[test]]
+id = "machinery-integration"
+tier = "fast"
+kind = "python-unittest"
+start = "scripts/tests"
+workers = 3
+identity_prefix = "machinery"
+include = ["test_processes.", "test_ratchet_e2e.", "test_rustfmt.", "test_secrets.",
+           "test_vector_registry."]
+paths = ["scripts/", "gates/", "tools/", ".github/workflows/", "test-vectors/v2_dev_2/", "spec/v2.md",
+         "docs/regression-catalogue.json"]
+timeout = 300
+
+[[test]]
+id = "core-kept-modules"
+tier = "fast"
+kind = "cargo"
+covered_in_full = true
+workspace = "core"
+args = ["--workspace", "--lib", "--features", "sigrelay-crypto/client,sigrelay-crypto/relay-login"]
+timeout = 600
+
+[[test]]
+id = "core-workspace"
+tier = "full"
+kind = "cargo"
+workspace = "core"
+args = ["--workspace", "--features", "sigrelay-crypto/client,sigrelay-crypto/relay-login"]
+timeout = 1800
+
+# U1: the default profile is covered by the workspace tests above. Fixtures must
+# not widen the PROTO acceptance boundary. This fast item also runs in Full.
+[[test]]
+id = "wire-proto-profile"
+tier = "fast"
+kind = "cargo"
+workspace = "core"
+args = ["-p", "sigrelay-wire", "--test", "proto_profile", "--no-default-features", "--features", "v2-dev-2-proto,test-fixtures"]
+timeout = 600
+
+[[test]]
+id = "core-proto-modules"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "fast"
+covered_in_full = true
+kind = "cargo"
+workspace = "core"
+args = ["--workspace", "--lib", "--no-default-features", "--features", "v2-dev-2-proto,sigrelay-crypto/client,sigrelay-crypto/relay-login"]
+timeout = 600
+
+[[test]]
+id = "core-proto-workspace"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "full"
+kind = "cargo"
+workspace = "core"
+args = ["--workspace", "--no-default-features", "--features", "v2-dev-2-proto,sigrelay-crypto/client,sigrelay-crypto/relay-login"]
+timeout = 1800
+
+[[test]]
+id = "wire-decoder-fuzz-smoke"
+tier = "fast"
+covered_in_full = true
+kind = "cargo"
+workspace = "core"
+args = ["-p", "sigrelay-wire", "--test", "decoder_fuzz"]
+timeout = 120
+
+[[test]]
+id = "wire-decoder-fuzz-long"
+tier = "long"
+kind = "cargo"
+workspace = "core"
+paths = ["core/wire", "spec/vectors/codecs.py", "test-vectors/codecs"]
+args = ["-p", "sigrelay-wire", "--test", "decoder_fuzz"]
+filters = ["--ignored"]
+timeout = 600
+
+[[test]]
+id = "wire-proto-decoder-fuzz-long"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "long"
+kind = "cargo"
+workspace = "core"
+paths = ["core/wire", "spec/vectors/codecs.py", "test-vectors/codecs"]
+args = ["-p", "sigrelay-wire", "--test", "decoder_fuzz", "--no-default-features", "--features", "v2-dev-2-proto"]
+filters = ["--ignored"]
+timeout = 600
+
+[[test]]
+id = "store-snapshot-decoder-long"
+tier = "long"
+kind = "cargo"
+workspace = "core"
+paths = ["core/store", "core/protocol/src/messaging.rs", "spec/vectors/store.py", "test-vectors/store-v1.tsv"]
+args = ["-p", "sigrelay-store", "--lib"]
+filters = ["--ignored"]
+timeout = 300
+
+[[test]]
+id = "store-proto-snapshot-decoder-long"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "long"
+kind = "cargo"
+workspace = "core"
+paths = ["core/store", "core/protocol/src/messaging.rs", "spec/vectors/store.py", "test-vectors/store-v1.tsv"]
+args = ["-p", "sigrelay-store", "--lib", "--no-default-features", "--features", "v2-dev-2-proto"]
+filters = ["--ignored"]
+timeout = 300
+
+[[test]]
+id = "native-client-modules"
+tier = "fast"
+kind = "cargo"
+workspace = "client/native"
+args = ["--lib"]
+covered_in_full = true
+timeout = 600
+
+[[test]]
+id = "native-proto-client-modules"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "fast"
+kind = "cargo"
+workspace = "client/native"
+args = ["--lib", "--no-default-features", "--features", "proto-app"]
+covered_in_full = true
+timeout = 600
+
+[[test]]
+id = "native-client-workspace"
+tier = "full"
+kind = "cargo"
+workspace = "client/native"
+args = []
+timeout = 600
+
+[[test]]
+id = "native-proto-client-workspace"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "full"
+kind = "cargo"
+workspace = "client/native"
+args = ["--no-default-features", "--features", "proto-cli"]
+timeout = 600
+
+[[test]]
+id = "hpke-independent-go"
+tier = "full"
+kind = "python-unittest"
+start = "scripts/vector_checks"
+timeout = 300
+
+# Independent relay builds honour --online and can run first with a cold cache.
+[[test]]
+id = "crypto-relay-only"
+tier = "fast"
+kind = "python-unittest"
+start = "scripts/relay_checks"
+timeout = 600
+
+# Each profile retains the workspace target set, feature graph and Full-only exclusions. The warm
+# GATE-COVERAGE r6 reruns spent 224/230 s in PostgreSQL conformance alone. MAINT-SPLIT's per-test timings
+# identify rounds as the largest Fast module, followed by xids and the gate modules. Limit each
+# item to four libtest threads, and run the slices serially to bound PostgreSQL load.
+# The workspace remainder skips exactly what the positive slices select, including library
+# tests matched by the same substrings (e.g. maintenance::xids). The regressions filter also
+# selects control_regressions. test_fast_selection checks that the shared Full-only skips stay
+# identical across the repeated lists. New tests enter one slice.
+[[test]]
+id = "relay-default-fast-workspace"
+tier = "fast"
+kind = "cargo"
+workspace = "relay"
+args = ["--workspace", "--jobs=1"]
+test_threads = 4
+skip = ["control_regressions::expired_attached_permit_refuses_controls_without_mutation",
+        "pool::pool_bootstrap_is_canonical_plain_and_holds_l",
+        "pool::layout_l_survives_reindex_and_truncate_stress_passes",
+        "pool::bootstrap_refuses_without_the_last_page_fill_and_startup_refuses_the_remnant",
+        "pool::bootstrap_refuses_a_dead_slot_row_before_the_catalog_vacuum",
+        "pool::bootstrap_without_padding_is_refused_by_the_closed_schema",
+        "bootstrap::maintenance_login_bootstrap_inventory_and_observation",
+        "bootstrap::inventory_refuses_extra_database_isolation_role_and_helper_changes",
+        "smoke::tests::hostwire::host_controls_wake_only_affected_streams_before_real_heartbeat",
+        "custody::more_than_k_lock_candidates_drain_at_caps_256_16_and_8_with_expired_aborted_and_concurrent_entries",
+        "custody::stale_aborted_entries_in_more_than_256_slots_drain_and_tighten",
+        "capacity_engine::",
+        "recovery::",
+        "relay_clock::",
+        "wire::wire_output_equals_the_pre_c4b_transcript",
+        "rounds::", "gate_engine::", "gate_failures::", "xids::", "regressions::"]
+timeout = 600
+covered_in_full = true
+
+[[test]]
+id = "relay-default-fast-rounds"
+tier = "fast"
+kind = "cargo"
+workspace = "relay"
+args = ["--workspace", "--jobs=1"]
+test_threads = 4
+filters = ["rounds::"]
+skip = ["control_regressions::expired_attached_permit_refuses_controls_without_mutation",
+        "pool::pool_bootstrap_is_canonical_plain_and_holds_l",
+        "pool::layout_l_survives_reindex_and_truncate_stress_passes",
+        "pool::bootstrap_refuses_without_the_last_page_fill_and_startup_refuses_the_remnant",
+        "pool::bootstrap_refuses_a_dead_slot_row_before_the_catalog_vacuum",
+        "pool::bootstrap_without_padding_is_refused_by_the_closed_schema",
+        "bootstrap::maintenance_login_bootstrap_inventory_and_observation",
+        "bootstrap::inventory_refuses_extra_database_isolation_role_and_helper_changes",
+        "smoke::tests::hostwire::host_controls_wake_only_affected_streams_before_real_heartbeat",
+        "custody::more_than_k_lock_candidates_drain_at_caps_256_16_and_8_with_expired_aborted_and_concurrent_entries",
+        "custody::stale_aborted_entries_in_more_than_256_slots_drain_and_tighten",
+        "capacity_engine::",
+        "recovery::",
+        "relay_clock::",
+        "wire::wire_output_equals_the_pre_c4b_transcript"]
+timeout = 600
+covered_in_full = true
+
+[[test]]
+id = "relay-default-fast-gate"
+tier = "fast"
+kind = "cargo"
+workspace = "relay"
+args = ["--workspace", "--jobs=1"]
+test_threads = 4
+filters = ["gate_engine::", "gate_failures::"]
+skip = ["control_regressions::expired_attached_permit_refuses_controls_without_mutation",
+        "pool::pool_bootstrap_is_canonical_plain_and_holds_l",
+        "pool::layout_l_survives_reindex_and_truncate_stress_passes",
+        "pool::bootstrap_refuses_without_the_last_page_fill_and_startup_refuses_the_remnant",
+        "pool::bootstrap_refuses_a_dead_slot_row_before_the_catalog_vacuum",
+        "pool::bootstrap_without_padding_is_refused_by_the_closed_schema",
+        "bootstrap::maintenance_login_bootstrap_inventory_and_observation",
+        "bootstrap::inventory_refuses_extra_database_isolation_role_and_helper_changes",
+        "smoke::tests::hostwire::host_controls_wake_only_affected_streams_before_real_heartbeat",
+        "custody::more_than_k_lock_candidates_drain_at_caps_256_16_and_8_with_expired_aborted_and_concurrent_entries",
+        "custody::stale_aborted_entries_in_more_than_256_slots_drain_and_tighten",
+        "capacity_engine::",
+        "recovery::",
+        "relay_clock::",
+        "wire::wire_output_equals_the_pre_c4b_transcript"]
+timeout = 600
+covered_in_full = true
+
+[[test]]
+id = "relay-default-fast-xids"
+tier = "fast"
+kind = "cargo"
+workspace = "relay"
+args = ["--workspace", "--jobs=1"]
+test_threads = 4
+filters = ["xids::", "regressions::"]
+skip = ["control_regressions::expired_attached_permit_refuses_controls_without_mutation",
+        "pool::pool_bootstrap_is_canonical_plain_and_holds_l",
+        "pool::layout_l_survives_reindex_and_truncate_stress_passes",
+        "pool::bootstrap_refuses_without_the_last_page_fill_and_startup_refuses_the_remnant",
+        "pool::bootstrap_refuses_a_dead_slot_row_before_the_catalog_vacuum",
+        "pool::bootstrap_without_padding_is_refused_by_the_closed_schema",
+        "bootstrap::maintenance_login_bootstrap_inventory_and_observation",
+        "bootstrap::inventory_refuses_extra_database_isolation_role_and_helper_changes",
+        "smoke::tests::hostwire::host_controls_wake_only_affected_streams_before_real_heartbeat",
+        "custody::more_than_k_lock_candidates_drain_at_caps_256_16_and_8_with_expired_aborted_and_concurrent_entries",
+        "custody::stale_aborted_entries_in_more_than_256_slots_drain_and_tighten",
+        "capacity_engine::",
+        "recovery::",
+        "relay_clock::",
+        "wire::wire_output_equals_the_pre_c4b_transcript"]
+timeout = 600
+covered_in_full = true
+
+[[test]]
+id = "relay-proto-fast-workspace"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "fast"
+kind = "cargo"
+workspace = "relay"
+args = ["--workspace", "--jobs=1", "--no-default-features", "--features", "v2-dev-2-proto"]
+test_threads = 4
+skip = ["control_regressions::expired_attached_permit_refuses_controls_without_mutation",
+        "pool::pool_bootstrap_is_canonical_plain_and_holds_l",
+        "pool::layout_l_survives_reindex_and_truncate_stress_passes",
+        "pool::bootstrap_refuses_without_the_last_page_fill_and_startup_refuses_the_remnant",
+        "pool::bootstrap_refuses_a_dead_slot_row_before_the_catalog_vacuum",
+        "pool::bootstrap_without_padding_is_refused_by_the_closed_schema",
+        "bootstrap::maintenance_login_bootstrap_inventory_and_observation",
+        "bootstrap::inventory_refuses_extra_database_isolation_role_and_helper_changes",
+        "smoke::tests::hostwire::host_controls_wake_only_affected_streams_before_real_heartbeat",
+        "custody::more_than_k_lock_candidates_drain_at_caps_256_16_and_8_with_expired_aborted_and_concurrent_entries",
+        "custody::stale_aborted_entries_in_more_than_256_slots_drain_and_tighten",
+        "capacity_engine::",
+        "recovery::",
+        "relay_clock::",
+        "wire::wire_output_equals_the_pre_c4b_transcript",
+        "rounds::", "gate_engine::", "gate_failures::", "xids::", "regressions::"]
+timeout = 600
+covered_in_full = true
+
+[[test]]
+id = "relay-proto-fast-rounds"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "fast"
+kind = "cargo"
+workspace = "relay"
+args = ["--workspace", "--jobs=1", "--no-default-features", "--features", "v2-dev-2-proto"]
+test_threads = 4
+filters = ["rounds::"]
+skip = ["control_regressions::expired_attached_permit_refuses_controls_without_mutation",
+        "pool::pool_bootstrap_is_canonical_plain_and_holds_l",
+        "pool::layout_l_survives_reindex_and_truncate_stress_passes",
+        "pool::bootstrap_refuses_without_the_last_page_fill_and_startup_refuses_the_remnant",
+        "pool::bootstrap_refuses_a_dead_slot_row_before_the_catalog_vacuum",
+        "pool::bootstrap_without_padding_is_refused_by_the_closed_schema",
+        "bootstrap::maintenance_login_bootstrap_inventory_and_observation",
+        "bootstrap::inventory_refuses_extra_database_isolation_role_and_helper_changes",
+        "smoke::tests::hostwire::host_controls_wake_only_affected_streams_before_real_heartbeat",
+        "custody::more_than_k_lock_candidates_drain_at_caps_256_16_and_8_with_expired_aborted_and_concurrent_entries",
+        "custody::stale_aborted_entries_in_more_than_256_slots_drain_and_tighten",
+        "capacity_engine::",
+        "recovery::",
+        "relay_clock::",
+        "wire::wire_output_equals_the_pre_c4b_transcript"]
+timeout = 600
+covered_in_full = true
+
+[[test]]
+id = "relay-proto-fast-gate"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "fast"
+kind = "cargo"
+workspace = "relay"
+args = ["--workspace", "--jobs=1", "--no-default-features", "--features", "v2-dev-2-proto"]
+test_threads = 4
+filters = ["gate_engine::", "gate_failures::"]
+skip = ["control_regressions::expired_attached_permit_refuses_controls_without_mutation",
+        "pool::pool_bootstrap_is_canonical_plain_and_holds_l",
+        "pool::layout_l_survives_reindex_and_truncate_stress_passes",
+        "pool::bootstrap_refuses_without_the_last_page_fill_and_startup_refuses_the_remnant",
+        "pool::bootstrap_refuses_a_dead_slot_row_before_the_catalog_vacuum",
+        "pool::bootstrap_without_padding_is_refused_by_the_closed_schema",
+        "bootstrap::maintenance_login_bootstrap_inventory_and_observation",
+        "bootstrap::inventory_refuses_extra_database_isolation_role_and_helper_changes",
+        "smoke::tests::hostwire::host_controls_wake_only_affected_streams_before_real_heartbeat",
+        "custody::more_than_k_lock_candidates_drain_at_caps_256_16_and_8_with_expired_aborted_and_concurrent_entries",
+        "custody::stale_aborted_entries_in_more_than_256_slots_drain_and_tighten",
+        "capacity_engine::",
+        "recovery::",
+        "relay_clock::",
+        "wire::wire_output_equals_the_pre_c4b_transcript"]
+timeout = 600
+covered_in_full = true
+
+[[test]]
+id = "relay-proto-fast-xids"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "fast"
+kind = "cargo"
+workspace = "relay"
+args = ["--workspace", "--jobs=1", "--no-default-features", "--features", "v2-dev-2-proto"]
+test_threads = 4
+filters = ["xids::", "regressions::"]
+skip = ["control_regressions::expired_attached_permit_refuses_controls_without_mutation",
+        "pool::pool_bootstrap_is_canonical_plain_and_holds_l",
+        "pool::layout_l_survives_reindex_and_truncate_stress_passes",
+        "pool::bootstrap_refuses_without_the_last_page_fill_and_startup_refuses_the_remnant",
+        "pool::bootstrap_refuses_a_dead_slot_row_before_the_catalog_vacuum",
+        "pool::bootstrap_without_padding_is_refused_by_the_closed_schema",
+        "bootstrap::maintenance_login_bootstrap_inventory_and_observation",
+        "bootstrap::inventory_refuses_extra_database_isolation_role_and_helper_changes",
+        "smoke::tests::hostwire::host_controls_wake_only_affected_streams_before_real_heartbeat",
+        "custody::more_than_k_lock_candidates_drain_at_caps_256_16_and_8_with_expired_aborted_and_concurrent_entries",
+        "custody::stale_aborted_entries_in_more_than_256_slots_drain_and_tighten",
+        "capacity_engine::",
+        "recovery::",
+        "relay_clock::",
+        "wire::wire_output_equals_the_pre_c4b_transcript"]
+timeout = 600
+covered_in_full = true
+
+# META042 C5b (remote Linux Full time): every maintenance attempt burns its segment (about 2^20 XIDs and 46 MB of WAL), so
+# the conformance modules that run many attempts move to their own Full items below. Each test runs in exactly one
+# item: these skip what the -maint items filter (substrings that occur only in the conformance binary). Serial proto
+# conformance, Mac, exclusive: main 744 s / 38.6 GB written; C5b 661 s / 29.6 GB (-maint set) + 328 s / 20.9 GB (rest).
+# META042 C6: the recovery crash cases (`recovery::`, P0's six crash points and the re-entry cases) join the -maint
+# items; Fast skips them. META042 CLOCK: the relay-time cases (`relay_clock::`) have their own Full items below (the
+# -maint items were at about 75% of their scaled bound on remote Linux for C6 r2; relay_clock:: is about 232 s serial on the Mac).
+[[test]]
+id = "relay-default-full"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["--workspace"]
+# Conservative cluster budget: at most four threads, capped by host CPUs at runtime.
+test_threads = 4
+skip = ["rounds::", "xids::", "gate_engine::", "gate_failures::", "capacity_engine::", "regressions::", "recovery::", "relay_clock::"]
+timeout = 600
+
+[[test]]
+id = "relay-proto-full"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["--workspace", "--no-default-features", "--features", "v2-dev-2-proto"]
+# Conservative cluster budget: at most four threads, capped by host CPUs at runtime.
+test_threads = 4
+skip = ["rounds::", "xids::", "gate_engine::", "gate_failures::", "capacity_engine::", "regressions::", "recovery::", "relay_clock::"]
+timeout = 600
+
+# GATE-COVERAGE r2 MAINT-SPLIT (CORE-CLEANUP-1's merge was refused when relay-proto-full-maint hit its 600 s watchdog;
+# merge Fulls had run the unsplit items at 86-89%): measured exclusive on the Mac (libtest --report-time, 4 threads,
+# 2026-11-24), the unsplit items took 589.6 s (default) and 501.4 s (proto). capacity_engine:: moves to its own items
+# below: one of its tests (capacity_a_published_release_ends_the_retry_streak_even_when_its_block_fails) alone takes
+# 477.7 s / 396.7 s, so those items are bound by it (simulated 485 s / 402 s with overhead, 81% / 67%; no split can
+# shorten one test, and the watchdog is unchanged). The -maint items keep the rest: simulated 324 s / 317 s (54% /
+# 53%). scripts/tests/fixtures/maint-durations.json holds the durations; test_testsrun.RelayMaintBudgetTests pins
+# exactly one item per measured test and each item's budget.
+# MAINT-MARGIN-2 (MD4 qualification Full r1 at 1e7adc6f ran the -maint items, now 138 tests, in 502.6 s / 526.8 s of
+# libtest wall, and r2 at d96b60d4, which only adds Long trigger paths, hit the 600 s watchdog at 130 / 128 tests): each
+# -maint item is split in two. relay-*-full-maint keeps rounds::, xids::, gate_engine:: and gate_failures::;
+# relay-*-full-maint-recovery runs regressions:: and recovery::. The second item skips the first item's filters on top
+# of the shared skips, so for every test name, now or later, exactly one of the two runs it when the unsplit item did
+# and neither runs anything else (the filters are substrings: rounds::move_recovery:: stays with rounds::,
+# recovery::startup_regressions:: and control_regressions:: go with the second item). Simulated on the reconstructed r1
+# durations (scripts/tests/fixtures/maint-durations-md4.json; estimated from r1's completion order and wall, not
+# measured: its source describes the heuristic) with r1's Cargo overhead: 241 s / 276 s default, 263 s / 281 s proto (at
+# most 47%). The watchdog is unchanged. A --report-time measurement of the four items should replace that fixture.
+[[test]]
+id = "relay-default-full-maint"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance"]
+# GATE-PARALLEL cluster budget as for the relay Full profiles: at most four threads, capped by host CPUs at runtime.
+test_threads = 4
+filters = ["rounds::", "xids::", "gate_engine::", "gate_failures::"]
+skip = ["recovery::failure::", "recovery::process::"]
+timeout = 600
+
+[[test]]
+id = "relay-default-full-maint-recovery"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance"]
+test_threads = 4
+filters = ["regressions::", "recovery::"]
+skip = ["recovery::failure::", "recovery::process::", "rounds::", "xids::", "gate_engine::", "gate_failures::"]
+timeout = 600
+
+[[test]]
+id = "relay-proto-full-maint"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance", "--no-default-features", "--features", "v2-dev-2-proto"]
+# GATE-PARALLEL cluster budget as for the relay Full profiles: at most four threads, capped by host CPUs at runtime.
+test_threads = 4
+filters = ["rounds::", "xids::", "gate_engine::", "gate_failures::"]
+skip = ["recovery::failure::", "recovery::process::"]
+timeout = 600
+
+[[test]]
+id = "relay-proto-full-maint-recovery"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance", "--no-default-features", "--features", "v2-dev-2-proto"]
+test_threads = 4
+filters = ["regressions::", "recovery::"]
+skip = ["recovery::failure::", "recovery::process::", "rounds::", "xids::", "gate_engine::", "gate_failures::"]
+timeout = 600
+
+[[test]]
+id = "relay-default-full-capacity"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance"]
+test_threads = 4
+filters = ["capacity_engine::"]
+timeout = 600
+
+[[test]]
+id = "relay-proto-full-capacity"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance", "--no-default-features", "--features", "v2-dev-2-proto"]
+test_threads = 4
+filters = ["capacity_engine::"]
+timeout = 600
+
+# GATE-COVERAGE (audit4 E4-opus-01): the skips of relay-*-full are substrings meant for the conformance binary, but
+# `xids::` also matches the library's maintenance::xids unit tests (C8D2-ASTRA-05/-07), which no other Full item ran.
+# These items run exactly the sigrelay-relay-postgres library tests that relay-*-full skips (filters = its skip list),
+# so each test still runs in exactly one Full item per profile. Fast is unchanged: relay-*-fast-xids runs them once and
+# is covered_in_full. Today they are the two pure xids estimate tests.
+[[test]]
+id = "relay-default-full-lib"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--lib"]
+test_threads = 4
+filters = ["rounds::", "xids::", "gate_engine::", "gate_failures::", "capacity_engine::", "regressions::", "recovery::", "relay_clock::"]
+timeout = 600
+
+[[test]]
+id = "relay-proto-full-lib"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--lib", "--no-default-features", "--features", "v2-dev-2-proto"]
+test_threads = 4
+filters = ["rounds::", "xids::", "gate_engine::", "gate_failures::", "capacity_engine::", "regressions::", "recovery::", "relay_clock::"]
+timeout = 600
+
+# META042 CLOCK round 3: the relay-time cases (`relay_clock::`: the faithful test host, crash and allowance cases,
+# two real bootstraps) in their own Full items, so each test runs in exactly one item: Fast, relay-*-full and the
+# -maint items skip or do not filter them. Serial Mac 232.1 s per configuration (timed-rc-1); 71.5 s at 4 threads.
+[[test]]
+id = "relay-default-full-clock"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance"]
+test_threads = 4
+filters = ["relay_clock::"]
+timeout = 600
+
+[[test]]
+id = "relay-proto-full-clock"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance", "--no-default-features", "--features", "v2-dev-2-proto"]
+test_threads = 4
+filters = ["relay_clock::"]
+timeout = 600
+
+[[test]]
+id = "flutter-app"
+tier = "fast"
+kind = "python-unittest"
+start = "scripts/flutter_checks"
+timeout = 420
+
+# Full black-box U4 suite through TLS 1.3, real edge and native client, reference
+# backend today; tls_fixture::Backend is the seam for additional adapters.
+[[test]]
+id = "relay-reference-tls-conformance"
+identity_namespace = "REFERENCE_TLS"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-edge", "--lib", "--no-default-features", "--features", "v2-dev-2-proto"]
+filters = ["tests::stream_suite::shared_full_suite_over_real_edge_native_loopback", "--exact"]
+timeout = 120
+
+# Fast retains pure accounting/parsing/registry checks. Full runs the entire
+# unchanged discovery set, including shortened native and PostgreSQL/TLS smokes.
+# Fast runs this item alone after all other Fast items (scripts/lib/itemparallel.py
+# _solo): 146-164 s alone vs 217-419 s overlapped with the relay pair.
+[[test]]
+id = "prototype-measure"
+tier = "fast"
+covered_in_full = true
+exclude = ["test_session.NativeSession.", "test_smoke.NativeSmokeTests.", "test_postgres.PostgresSmokeTests.test_real_tls_subscribe_fanout_reconnect_expiry_and_scan"]
+kind = "python-unittest"
+start = "tools/prototype-measure/tests"
+timeout = 420
+
+# Compile/lint measurement binaries before starting the bounded execution item.
+# Cold empty-target measurement: 38.707 s (FULL-MARGIN); 120 s gives >25% headroom.
+[[test]]
+id = "prototype-measure-builds"
+tier = "full"
+kind = "python-unittest"
+start = "scripts/measure_builds"
+timeout = 120
+
+[[test]]
+id = "prototype-measure-pure"
+tier = "full"
+kind = "python-unittest"
+identity_prefix = "prototype-measure"
+start = "tools/prototype-measure/tests"
+exclude = ["test_session.NativeSession.", "test_smoke.NativeSmokeTests.", "test_postgres.PostgresSmokeTests.test_real_tls_subscribe_fanout_reconnect_expiry_and_scan"]
+# 152.58 s exclusive; identical Fast set 353.02 s shared-slot. Bound >=1.5x both.
+timeout = 540
+
+[[test]]
+id = "prototype-measure-session"
+tier = "full"
+kind = "python-unittest"
+identity_prefix = "prototype-measure"
+start = "tools/prototype-measure/tests"
+include = ["test_session.NativeSession."]
+# 49.71 s on the Mac; retain the original 600 s outer window (1500 s at scale 2.5)
+# so preparation cannot pre-empt NativeSession's own 300 s timeout and finally cleanup.
+timeout = 600
+cleanup_grace = 60
+
+[[test]]
+id = "prototype-measure-full"
+tier = "full"
+kind = "python-unittest"
+identity_prefix = "prototype-measure"
+start = "tools/prototype-measure/tests"
+include = ["test_smoke.NativeSmokeTests.", "test_postgres.PostgresSmokeTests.test_real_tls_subscribe_fanout_reconnect_expiry_and_scan"]
+# 233.12 s exclusive integration-pair calibration; bound >=2x measured.
+timeout = 480
+
+# V2-META-043: mandatory on every adapter/version/config/schema/scanner change.
+# Real elapsed engine timers; application clock/lifetimes are injected and labelled.
+[[test]]
+id = "postgres-residual"
+tier = "long"
+kind = "cargo"
+workspace = "relay"
+paths = ["core/wire/", "relay/postgres", "relay/hostclock", "relay/interface", "relay/edge", "relay/Cargo.lock",
+         "gates/postgres-pin.toml"]
+args = ["-p", "sigrelay-relay-postgres", "--test", "residual", "--no-default-features", "--features", "v2-dev-2-proto"]
+# META042 C5b (catalog design 5.4, 6.3): the extended obligation adds the production twin run (deadline, per-round
+# and retire-all samples, raw L, physical canary probe, LSN diagnostic) beside the original residual; the two run one
+# after the other, inside the 5400 s timeout.
+filters = ["--ignored", "--show-output"]
+test_threads = 1
+timeout = 5400
+
+# META042 C9 (catalog design 5.4 and CAP-MOVE errata): full 8,044-slot qualification under the
+# maintenance login. Retrigger on adapter, engine/config, harness and dependency changes in
+# relay/postgres, host clock changes that schedule attempts, interface/edge changes that affect
+# serving, wire codec changes, or relay dependency resolution. The timing run requires an exclusive heavy slot.
+# The preceding exclusive full-scale calibration took 969 s. 1800 s provides 1.85x that
+# wall time, including margin for build startup and per-attempt observation.
+[[test]]
+id = "postgres-maint-load"
+tier = "long"
+kind = "cargo"
+workspace = "relay"
+trigger_workspace = false
+paths = ["relay/postgres", "relay/hostclock", "relay/interface", "relay/edge", "core/wire", "relay/Cargo.lock", "relay/Cargo.toml",
+         "gates/postgres-pin.toml"]
+args = ["-p", "sigrelay-relay-postgres", "--test", "maint_load", "--no-default-features", "--features", "v2-dev-2-proto"]
+filters = ["postgres_maint_load", "--ignored", "--exact", "--show-output"]
+test_threads = 1
+timeout = 1800
+
+# META042 C7b (catalog design 5.2, 6.2): the twin oracle's sensitivity self-tests, defects 1-8 and 10-15 against the
+# production mechanism (each must make the oracle refuse at its stated check), and the harness twin-crash case
+# move.after_T1 with full-page-image provenance. Each case starts its own twin pair. Trigger (decision D3, SOL-07):
+# only these paths and the defining machinery, not the whole relay workspace (trigger_workspace = false; the
+# workspace still names the Cargo directory): the oracle and twin harness, the defect switches (src/defect.rs and the
+# four files outside round/ and maintenance/ that carry one, and custody/guarded.rs's refusal label), the crash points and WAL attribution marks
+# (src/crash.rs, ASTRA-05), and the round and maintenance logic the defects act on. GATE-COVERAGE (audit4 E4-opus-02,
+# E1-opus-01): plus every other input each twin pair runs, derived as for the twin-crash items below, with which it
+# shares one list apart from the binary. The shared harness constructs envelopes with core/wire.
+[[test]]
+id = "postgres-oracle-defects"
+tier = "long"
+kind = "cargo"
+workspace = "relay"
+trigger_workspace = false
+paths = ["core/wire/", "relay/postgres/tests/oracle_defects.rs", "relay/postgres/tests/oracle/",
+         "relay/postgres/tests/support/mod.rs", "relay/postgres/tests/support/listener.rs",
+         "relay/postgres/tests/support/twin.rs", "relay/postgres/tests/support/twin_pair.rs",
+         "relay/postgres/cluster.py", "relay/postgres/build.py", "relay/postgres/recovery.py",
+         "relay/postgres/postgresql.conf", "relay/postgres/schema.sql", "relay/postgres/roles.sql",
+         "relay/postgres/inventory.sql", "relay/postgres/grant-inventory.sql", "relay/postgres/helper-inventory.sql",
+         "relay/postgres/schema-inventory.sql", "relay/postgres/engine-inventory.sql",
+         "relay/postgres/pool-inventory.sql", "relay/postgres/pool-later.sql", "relay/postgres/backend-horizons.sql",
+         "relay/postgres/heap-row-pages.sql", "relay/postgres/src/lib.rs", "relay/postgres/src/blocks.rs",
+         "relay/postgres/src/capacity.rs", "relay/postgres/src/crash.rs", "relay/postgres/src/custody.rs",
+         "relay/postgres/src/custody/canon.rs", "relay/postgres/src/custody/guarded.rs",
+         "relay/postgres/src/custody/layout.rs", "relay/postgres/src/custody/map.rs", "relay/postgres/src/events.rs",
+         "relay/postgres/src/gate.rs", "relay/postgres/src/inventory.rs", "relay/postgres/src/maintenance.rs",
+         "relay/postgres/src/maintenance/", "relay/postgres/src/observations.rs", "relay/postgres/src/pool.rs",
+         "relay/postgres/src/pool/facts.rs", "relay/postgres/src/pool/startup.rs", "relay/postgres/src/round/",
+         "relay/postgres/src/sql.rs", "relay/postgres/src/sql/build.rs", "relay/postgres/src/sql/registry.rs",
+         "relay/postgres/src/defect.rs", "relay/postgres/Cargo.toml", "relay/Cargo.toml", "relay/Cargo.lock",
+         "relay/postgres/src/messages.rs", "relay/postgres/src/output.rs", "relay/postgres/src/custody/hooks.rs",
+         "relay/postgres/src/releases.rs", "relay/postgres/fetch-bootstraps.sql", "relay/postgres/scan-bootstraps.sql",
+         "relay/postgres/submit-direction.sql",
+         "relay/interface/src/storage.rs", "relay/interface/src/page.rs", "relay/interface/src/page/bootstrap.rs",
+         "core/wire/src/codec/bootstrap.rs", "core/wire/src/codec/operations.rs", "core/wire/src/codec/relay.rs",
+         "relay/postgres/tests/support/scanner.rs", "gates/postgres-pin.toml"]
+args = ["-p", "sigrelay-relay-postgres", "--test", "oracle_defects", "--no-default-features", "--features", "v2-dev-2-proto"]
+filters = ["--ignored", "--show-output"]
+test_threads = 1
+timeout = 3600
+
+# META042 C8 part 2 (catalog design 5.3, 6.2 row C8 "twin-crash cases in Long"): the twin-crash matrix on C7b's twin
+# pair. Each case crashes both twins at one named point (chains: again during the recovery), then checks C8's matrix
+# assertions on both twins and the twin oracle with the crash claim (crash zero-fill provenance, raw L, canary probe,
+# interrupted block). Separate from postgres-oracle-defects: their own measured budgets, and no defect switches. Four
+# items over the one binary tests/twin_crash.rs, selected by module (each case runs in exactly one): -blocks has the
+# crashes inside block contents (moves, canonicalizations, epilogue, and the second crashes inside the marker completion
+# and the canonicalization re-entry), about 1,500 s; -records has the reservation and burn, sweep, pairs, final record,
+# startup and the R2 stale-record chain, about 1,400 s; -head has the C8TWIN-D2 regressions (a clean restart and a
+# second crash at each step of the startup head canonicalization), about 700 s; -mutable has every mutable table/phase
+# commit with a deadline passing during the crash (C8D2-ASTRA-04), about 1,400 s. Each under 0.5 of the 3,600 s timeout.
+# Trigger (all four, trigger_workspace = false as C7b SOL-07): every input of the binary, derived from the sources
+# (GATE-COVERAGE, audit4 E4-opus-02 / E1-opus-01; scripts/tests/test_longev.py twin_inputs pins it): its module tree
+# (the twin harness, the Cluster fixture and its listener guard), the oracle, the supervisor cluster.py and what it
+# imports or reads (build.py and the engine pin in gates/postgres-pin.toml, recovery.py's R4 remover, postgresql.conf,
+# the helper SQL), the crate's non-test modules, core/wire (envelope construction),
+# the files either Rust tree include_str!s, and the manifests and
+# lock file. GATE-COVERAGE r2: the defect switches (independent reviewer GC-03: the inactive predicate of the test-hooks build runs in
+# every case) and the admission path (independent reviewer answer 1: messages.rs submit and output.rs's result code, custody/hooks.rs's
+# Inserted hook, the scanner; every pair's canaries and background load, beyond -records' in-flight case of
+# C8D2-ASTRA-13) trigger all four. Not triggers: src/control.rs (host device control; no case calls it),
+# src/sql/lexer.rs (a test-time lint; the registry is the runtime boundary). The shared selector, cursor rules
+# and A.2/A.4/page codecs are direct reader inputs. Other sibling paths retain their existing D3 triggers.
+[[test]]
+id = "postgres-twin-crash-blocks"
+tier = "long"
+kind = "cargo"
+workspace = "relay"
+trigger_workspace = false
+paths = ["core/wire/", "relay/postgres/tests/twin_crash.rs", "relay/postgres/tests/oracle/", "relay/postgres/tests/support/mod.rs",
+         "relay/postgres/tests/support/listener.rs", "relay/postgres/tests/support/twin.rs",
+         "relay/postgres/tests/support/twin_pair.rs", "relay/postgres/cluster.py", "relay/postgres/build.py",
+         "relay/postgres/recovery.py", "relay/postgres/postgresql.conf", "relay/postgres/schema.sql",
+         "relay/postgres/roles.sql", "relay/postgres/inventory.sql", "relay/postgres/grant-inventory.sql",
+         "relay/postgres/helper-inventory.sql", "relay/postgres/schema-inventory.sql",
+         "relay/postgres/engine-inventory.sql", "relay/postgres/pool-inventory.sql", "relay/postgres/pool-later.sql",
+         "relay/postgres/backend-horizons.sql", "relay/postgres/heap-row-pages.sql", "relay/postgres/src/lib.rs",
+         "relay/postgres/src/blocks.rs", "relay/postgres/src/capacity.rs", "relay/postgres/src/crash.rs",
+         "relay/postgres/src/custody.rs", "relay/postgres/src/custody/canon.rs",
+         "relay/postgres/src/custody/guarded.rs", "relay/postgres/src/custody/layout.rs",
+         "relay/postgres/src/custody/map.rs", "relay/postgres/src/events.rs", "relay/postgres/src/gate.rs",
+         "relay/postgres/src/inventory.rs", "relay/postgres/src/maintenance.rs", "relay/postgres/src/maintenance/",
+         "relay/postgres/src/observations.rs", "relay/postgres/src/pool.rs", "relay/postgres/src/pool/facts.rs",
+         "relay/postgres/src/pool/startup.rs", "relay/postgres/src/round/", "relay/postgres/src/sql.rs",
+         "relay/postgres/src/sql/build.rs", "relay/postgres/src/sql/registry.rs", "relay/postgres/src/defect.rs",
+         "relay/postgres/Cargo.toml", "relay/Cargo.toml", "relay/Cargo.lock", "relay/postgres/src/messages.rs",
+         "relay/postgres/src/output.rs", "relay/postgres/src/custody/hooks.rs",
+         "relay/postgres/src/releases.rs", "relay/postgres/fetch-bootstraps.sql", "relay/postgres/scan-bootstraps.sql",
+         "relay/postgres/submit-direction.sql",
+         "relay/interface/src/storage.rs", "relay/interface/src/page.rs", "relay/interface/src/page/bootstrap.rs",
+         "core/wire/src/codec/bootstrap.rs", "core/wire/src/codec/operations.rs", "core/wire/src/codec/relay.rs",
+         "relay/postgres/tests/support/scanner.rs", "gates/postgres-pin.toml"]
+args = ["-p", "sigrelay-relay-postgres", "--test", "twin_crash", "--no-default-features", "--features", "v2-dev-2-proto"]
+filters = ["--ignored", "--show-output", "blocks::"]
+test_threads = 1
+timeout = 3600
+
+[[test]]
+id = "postgres-twin-crash-records"
+tier = "long"
+kind = "cargo"
+workspace = "relay"
+trigger_workspace = false
+paths = ["core/wire/", "relay/postgres/tests/twin_crash.rs", "relay/postgres/tests/oracle/", "relay/postgres/tests/support/mod.rs",
+         "relay/postgres/tests/support/listener.rs", "relay/postgres/tests/support/twin.rs",
+         "relay/postgres/tests/support/twin_pair.rs", "relay/postgres/cluster.py", "relay/postgres/build.py",
+         "relay/postgres/recovery.py", "relay/postgres/postgresql.conf", "relay/postgres/schema.sql",
+         "relay/postgres/roles.sql", "relay/postgres/inventory.sql", "relay/postgres/grant-inventory.sql",
+         "relay/postgres/helper-inventory.sql", "relay/postgres/schema-inventory.sql",
+         "relay/postgres/engine-inventory.sql", "relay/postgres/pool-inventory.sql", "relay/postgres/pool-later.sql",
+         "relay/postgres/backend-horizons.sql", "relay/postgres/heap-row-pages.sql", "relay/postgres/src/lib.rs",
+         "relay/postgres/src/blocks.rs", "relay/postgres/src/capacity.rs", "relay/postgres/src/crash.rs",
+         "relay/postgres/src/custody.rs", "relay/postgres/src/custody/canon.rs",
+         "relay/postgres/src/custody/guarded.rs", "relay/postgres/src/custody/layout.rs",
+         "relay/postgres/src/custody/map.rs", "relay/postgres/src/events.rs", "relay/postgres/src/gate.rs",
+         "relay/postgres/src/inventory.rs", "relay/postgres/src/maintenance.rs", "relay/postgres/src/maintenance/",
+         "relay/postgres/src/observations.rs", "relay/postgres/src/pool.rs", "relay/postgres/src/pool/facts.rs",
+         "relay/postgres/src/pool/startup.rs", "relay/postgres/src/round/", "relay/postgres/src/sql.rs",
+         "relay/postgres/src/sql/build.rs", "relay/postgres/src/sql/registry.rs", "relay/postgres/src/defect.rs",
+         "relay/postgres/Cargo.toml", "relay/Cargo.toml", "relay/Cargo.lock", "relay/postgres/src/messages.rs",
+         "relay/postgres/src/output.rs", "relay/postgres/src/custody/hooks.rs",
+         "relay/postgres/src/releases.rs", "relay/postgres/fetch-bootstraps.sql", "relay/postgres/scan-bootstraps.sql",
+         "relay/postgres/submit-direction.sql",
+         "relay/interface/src/storage.rs", "relay/interface/src/page.rs", "relay/interface/src/page/bootstrap.rs",
+         "core/wire/src/codec/bootstrap.rs", "core/wire/src/codec/operations.rs", "core/wire/src/codec/relay.rs",
+         "relay/postgres/tests/support/scanner.rs", "gates/postgres-pin.toml"]
+args = ["-p", "sigrelay-relay-postgres", "--test", "twin_crash", "--no-default-features", "--features", "v2-dev-2-proto"]
+filters = ["--ignored", "--show-output", "records::"]
+test_threads = 1
+timeout = 3600
+
+[[test]]
+id = "postgres-twin-crash-head"
+tier = "long"
+kind = "cargo"
+workspace = "relay"
+trigger_workspace = false
+paths = ["core/wire/", "relay/postgres/tests/twin_crash.rs", "relay/postgres/tests/oracle/", "relay/postgres/tests/support/mod.rs",
+         "relay/postgres/tests/support/listener.rs", "relay/postgres/tests/support/twin.rs",
+         "relay/postgres/tests/support/twin_pair.rs", "relay/postgres/cluster.py", "relay/postgres/build.py",
+         "relay/postgres/recovery.py", "relay/postgres/postgresql.conf", "relay/postgres/schema.sql",
+         "relay/postgres/roles.sql", "relay/postgres/inventory.sql", "relay/postgres/grant-inventory.sql",
+         "relay/postgres/helper-inventory.sql", "relay/postgres/schema-inventory.sql",
+         "relay/postgres/engine-inventory.sql", "relay/postgres/pool-inventory.sql", "relay/postgres/pool-later.sql",
+         "relay/postgres/backend-horizons.sql", "relay/postgres/heap-row-pages.sql", "relay/postgres/src/lib.rs",
+         "relay/postgres/src/blocks.rs", "relay/postgres/src/capacity.rs", "relay/postgres/src/crash.rs",
+         "relay/postgres/src/custody.rs", "relay/postgres/src/custody/canon.rs",
+         "relay/postgres/src/custody/guarded.rs", "relay/postgres/src/custody/layout.rs",
+         "relay/postgres/src/custody/map.rs", "relay/postgres/src/events.rs", "relay/postgres/src/gate.rs",
+         "relay/postgres/src/inventory.rs", "relay/postgres/src/maintenance.rs", "relay/postgres/src/maintenance/",
+         "relay/postgres/src/observations.rs", "relay/postgres/src/pool.rs", "relay/postgres/src/pool/facts.rs",
+         "relay/postgres/src/pool/startup.rs", "relay/postgres/src/round/", "relay/postgres/src/sql.rs",
+         "relay/postgres/src/sql/build.rs", "relay/postgres/src/sql/registry.rs", "relay/postgres/src/defect.rs",
+         "relay/postgres/Cargo.toml", "relay/Cargo.toml", "relay/Cargo.lock", "relay/postgres/src/messages.rs",
+         "relay/postgres/src/output.rs", "relay/postgres/src/custody/hooks.rs",
+         "relay/postgres/src/releases.rs", "relay/postgres/fetch-bootstraps.sql", "relay/postgres/scan-bootstraps.sql",
+         "relay/postgres/submit-direction.sql",
+         "relay/interface/src/storage.rs", "relay/interface/src/page.rs", "relay/interface/src/page/bootstrap.rs",
+         "core/wire/src/codec/bootstrap.rs", "core/wire/src/codec/operations.rs", "core/wire/src/codec/relay.rs",
+         "relay/postgres/tests/support/scanner.rs", "gates/postgres-pin.toml"]
+args = ["-p", "sigrelay-relay-postgres", "--test", "twin_crash", "--no-default-features", "--features", "v2-dev-2-proto"]
+filters = ["--ignored", "--show-output", "head::"]
+test_threads = 1
+timeout = 3600
+
+[[test]]
+id = "postgres-twin-crash-mutable"
+tier = "long"
+kind = "cargo"
+workspace = "relay"
+trigger_workspace = false
+paths = ["core/wire/", "relay/postgres/tests/twin_crash.rs", "relay/postgres/tests/oracle/", "relay/postgres/tests/support/mod.rs",
+         "relay/postgres/tests/support/listener.rs", "relay/postgres/tests/support/twin.rs",
+         "relay/postgres/tests/support/twin_pair.rs", "relay/postgres/cluster.py", "relay/postgres/build.py",
+         "relay/postgres/recovery.py", "relay/postgres/postgresql.conf", "relay/postgres/schema.sql",
+         "relay/postgres/roles.sql", "relay/postgres/inventory.sql", "relay/postgres/grant-inventory.sql",
+         "relay/postgres/helper-inventory.sql", "relay/postgres/schema-inventory.sql",
+         "relay/postgres/engine-inventory.sql", "relay/postgres/pool-inventory.sql", "relay/postgres/pool-later.sql",
+         "relay/postgres/backend-horizons.sql", "relay/postgres/heap-row-pages.sql", "relay/postgres/src/lib.rs",
+         "relay/postgres/src/blocks.rs", "relay/postgres/src/capacity.rs", "relay/postgres/src/crash.rs",
+         "relay/postgres/src/custody.rs", "relay/postgres/src/custody/canon.rs",
+         "relay/postgres/src/custody/guarded.rs", "relay/postgres/src/custody/layout.rs",
+         "relay/postgres/src/custody/map.rs", "relay/postgres/src/events.rs", "relay/postgres/src/gate.rs",
+         "relay/postgres/src/inventory.rs", "relay/postgres/src/maintenance.rs", "relay/postgres/src/maintenance/",
+         "relay/postgres/src/observations.rs", "relay/postgres/src/pool.rs", "relay/postgres/src/pool/facts.rs",
+         "relay/postgres/src/pool/startup.rs", "relay/postgres/src/round/", "relay/postgres/src/sql.rs",
+         "relay/postgres/src/sql/build.rs", "relay/postgres/src/sql/registry.rs", "relay/postgres/src/defect.rs",
+         "relay/postgres/Cargo.toml", "relay/Cargo.toml", "relay/Cargo.lock", "relay/postgres/src/messages.rs",
+         "relay/postgres/src/output.rs", "relay/postgres/src/custody/hooks.rs",
+         "relay/postgres/src/releases.rs", "relay/postgres/fetch-bootstraps.sql", "relay/postgres/scan-bootstraps.sql",
+         "relay/postgres/submit-direction.sql",
+         "relay/interface/src/storage.rs", "relay/interface/src/page.rs", "relay/interface/src/page/bootstrap.rs",
+         "core/wire/src/codec/bootstrap.rs", "core/wire/src/codec/operations.rs", "core/wire/src/codec/relay.rs",
+         "relay/postgres/tests/support/scanner.rs", "gates/postgres-pin.toml"]
+args = ["-p", "sigrelay-relay-postgres", "--test", "twin_crash", "--no-default-features", "--features", "v2-dev-2-proto"]
+filters = ["--ignored", "--show-output", "mutable::"]
+test_threads = 1
+timeout = 3600
+
+# U10b: opt-in network builds stay in Full to preserve the warm Fast budget.
+[[test]]
+id = "store-network"
+identity_namespace = "PROTO_NETWORK"
+tier = "full"
+kind = "cargo"
+workspace = "core"
+args = ["-p", "sigrelay-store", "--lib", "--no-default-features", "--features", "proto-network"]
+timeout = 600
+
+[[test]]
+id = "native-network"
+identity_namespace = "PROTO_NETWORK"
+tier = "full"
+kind = "cargo"
+workspace = "client/native"
+args = ["--lib", "--no-default-features", "--features", "proto-network"]
+timeout = 600
+
+[[test]]
+id = "store-network-decoder-long"
+identity_namespace = "PROTO_NETWORK"
+tier = "long"
+kind = "cargo"
+workspace = "core"
+paths = ["core/store", "core/crypto", "core/protocol", "core/wire", "spec/vectors/protected_store.py", "test-vectors/store-v1.tsv"]
+args = ["-p", "sigrelay-store", "--lib", "--no-default-features", "--features", "proto-network"]
+filters = ["--ignored"]
+timeout = 600
+
+[[test]]
+# Includes standalone validator/client crypto test + strict-Clippy profiles.
+id = "network-build-boundaries"
+tier = "full"
+kind = "python-unittest"
+start = "scripts/network_checks"
+timeout = 1200
+
+# META042 C7a: inert synthetic oracle fixtures only; no production activation.
+[[test]]
+id = "postgres-oracle-selftests"
+tier = "full"
+kind = "python-unittest"
+start = "relay/postgres/tests/oracle"
+timeout = 60
+
+# C8 recovery matrix (Full; skipped by Fast, ordinary Full and -maint). Remote Linux Full (scale 2.5, 2 vCPU)
+# took about 49 (failure) and 54 (crash) thread-seconds per case, so the old single items ran at 0.93 and over the
+# 1,500 s bound. Each module is split so an item holds at most about 30 cases (about 0.5 of its remote Linux bound): the
+# rest, the 20 mutable phases, the canonicalization/move/pair boundaries, and (crash) the multi-kill cases. Every
+# case runs in exactly one item per profile (tier-assignment audit).
+
+[[test]]
+id = "relay-default-full-failure"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance"]
+test_threads = 4
+filters = ["recovery::failure::"]
+skip = ["recovery::failure::mutable_", "recovery::failure::canon_", "recovery::failure::move_", "recovery::failure::mappair_", "recovery::failure::roundpair_"]
+timeout = 600
+
+[[test]]
+id = "relay-default-full-failure-mutable"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance"]
+test_threads = 4
+filters = ["recovery::failure::mutable_"]
+timeout = 600
+
+[[test]]
+id = "relay-default-full-failure-canon"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance"]
+test_threads = 4
+filters = ["recovery::failure::canon_", "recovery::failure::move_", "recovery::failure::mappair_", "recovery::failure::roundpair_"]
+timeout = 600
+
+[[test]]
+id = "relay-default-full-crash"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance"]
+test_threads = 4
+filters = ["recovery::process::"]
+skip = ["recovery::process::mutable_", "recovery::process::canon_", "recovery::process::move_", "recovery::process::mappair_", "recovery::process::roundpair_", "recovery::process::second_crash", "recovery::process::five_"]
+timeout = 600
+
+[[test]]
+id = "relay-default-full-crash-mutable"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance"]
+test_threads = 4
+filters = ["recovery::process::mutable_"]
+timeout = 600
+
+[[test]]
+id = "relay-default-full-crash-canon"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance"]
+test_threads = 4
+filters = ["recovery::process::canon_", "recovery::process::move_", "recovery::process::mappair_", "recovery::process::roundpair_"]
+timeout = 600
+
+[[test]]
+id = "relay-default-full-crash-repeat"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance"]
+test_threads = 4
+filters = ["recovery::process::second_crash", "recovery::process::five_"]
+timeout = 600
+
+[[test]]
+id = "relay-proto-full-failure"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance", "--no-default-features", "--features", "v2-dev-2-proto"]
+test_threads = 4
+filters = ["recovery::failure::"]
+skip = ["recovery::failure::mutable_", "recovery::failure::canon_", "recovery::failure::move_", "recovery::failure::mappair_", "recovery::failure::roundpair_"]
+timeout = 600
+
+[[test]]
+id = "relay-proto-full-failure-mutable"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance", "--no-default-features", "--features", "v2-dev-2-proto"]
+test_threads = 4
+filters = ["recovery::failure::mutable_"]
+timeout = 600
+
+[[test]]
+id = "relay-proto-full-failure-canon"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance", "--no-default-features", "--features", "v2-dev-2-proto"]
+test_threads = 4
+filters = ["recovery::failure::canon_", "recovery::failure::move_", "recovery::failure::mappair_", "recovery::failure::roundpair_"]
+timeout = 600
+
+[[test]]
+id = "relay-proto-full-crash"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance", "--no-default-features", "--features", "v2-dev-2-proto"]
+test_threads = 4
+filters = ["recovery::process::"]
+skip = ["recovery::process::mutable_", "recovery::process::canon_", "recovery::process::move_", "recovery::process::mappair_", "recovery::process::roundpair_", "recovery::process::second_crash", "recovery::process::five_"]
+timeout = 600
+
+[[test]]
+id = "relay-proto-full-crash-mutable"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance", "--no-default-features", "--features", "v2-dev-2-proto"]
+test_threads = 4
+filters = ["recovery::process::mutable_"]
+timeout = 600
+
+[[test]]
+id = "relay-proto-full-crash-canon"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance", "--no-default-features", "--features", "v2-dev-2-proto"]
+test_threads = 4
+filters = ["recovery::process::canon_", "recovery::process::move_", "recovery::process::mappair_", "recovery::process::roundpair_"]
+timeout = 600
+
+[[test]]
+id = "relay-proto-full-crash-repeat"
+identity_namespace = "V2_DEV_2_PROTO"
+tier = "full"
+kind = "cargo"
+workspace = "relay"
+args = ["-p", "sigrelay-relay-postgres", "--test", "conformance", "--no-default-features", "--features", "v2-dev-2-proto"]
+test_threads = 4
+filters = ["recovery::process::second_crash", "recovery::process::five_"]
+timeout = 600
+
+# C8 syscall seam self-check plus real empty-relation commit/recovery faults.
+[[test]]
+id = "postgres-io-faults-full"
+tier = "full"
+kind = "python-unittest"
+start = "relay/postgres/tests/interposer"
+timeout = 600

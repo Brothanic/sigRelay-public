@@ -1,0 +1,12 @@
+diff --git a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -15,6 +15,7 @@
+ rust-version = "1.85"
+ name = "ml-dsa"
+-version = "0.1.1"
++version = "0.1.1-sigrelay.1"
++publish = false
+ build = false
+ exclude = [
+     "tests/key-gen.json",

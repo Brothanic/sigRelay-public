@@ -1,0 +1,7 @@
+# Size-limit exemptions (process 3.2). Reviewed check machinery.
+# [[exempt]] needs a reason; [[generated]] needs the reproducible generator.
+# Everything else is measured; existing violations are in size-baseline.json.
+
+[[exempt]]
+path = "core/third_party/"
+reason = "vendored upstream ML-DSA crate sources (process 7 vendored forks), not owned code"

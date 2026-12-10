@@ -1,0 +1,41 @@
+# Frozen installed toolchains; app is Android arm64 profile-only.
+
+[go]
+version = "1.27.1"
+# https://go.dev/dl/?mode=json&include=all (go1.27.1.linux-amd64.tar.gz)
+linux_sha256 = "63d339f0da5ab53635a56f2490a7984dfe12dfcff22ad749f63edaf590168445"
+
+# U7b native library only; app SDK/Gradle/JDK/Flutter pins belong to U8.
+[android]
+rust = "1.95.0"
+target = "aarch64-linux-android"
+ndk = "28.2.13676358"
+api = 28
+linker = "aarch64-linux-android28-clang"
+ar = "llvm-ar"
+abi_owner = "client/native"
+ffi_crate_type = ["rlib"]
+profiles = ["v2-dev-2", "v2-dev-2-proto"]
+
+[flutter]
+version = "3.41.6"
+dart_version = "3.11.4"
+framework_revision = "db50e20168db8fee486b9abf32fc912de3bc5b6a"
+engine_revision = "425cfb54d01a9472b3e81d9e76fd63a4a44cfbcb"
+linux_sha256 = "503b3e6b7d352fca5d21b6474eca95ad544d8fc3b053782eab63a360c7fc7569"
+macos_arm64_sha256 = "15a71cc371abe6dafbb267f43fcdd9b4be26c4d5e5dbf49283a79f58dcf9072d"
+
+[android_app]
+target_sdk = 36
+ndk = "28.2.13676358"
+gradle_sha256 = "61ad310d3c7d3e5da131b76bbf22b5a4c0786e9d892dae8c1658d4b484de3caa"
+gradle_verification_sha384 = "a12c2fa9af94ce22ef90ace1c246d256ffce78b9193cc6697e3e4b12fd92fa6e99dcb682a67014cf2bc16143de5adab7"
+wrapper_jar_sha256 = "16caeaf66d57a0d1d2087fef6a97efa62de8da69afa5b908f40db35afc4342da"
+compile_sdk = 36
+build_tools = "36.0.0"
+min_sdk = 28
+jdk = "17.0.20.1+1"
+gradle = "8.14"
+agp = "8.11.1"
+kotlin = "2.2.20"
+cmake = "3.22.1"

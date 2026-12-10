@@ -1,0 +1,71 @@
+[package]
+name = "sigrelay-native"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "proto-sender"
+path = "src/bin/proto_sender.rs"
+required-features = ["proto-cli"]
+
+[[bin]]
+name = "proto-peer"
+path = "src/bin/proto_peer.rs"
+required-features = ["proto-network", "proto-cli"]
+
+[workspace]
+
+[features]
+default = ["v2-dev-2"]
+v2-dev-2 = ["sigrelay-wire/v2-dev-2", "sigrelay-crypto/v2-dev-2", "sigrelay-protocol/v2-dev-2", "sigrelay-store/v2-dev-2", "sigrelay-relay-interface/v2-dev-2"]
+v2-dev-2-proto = ["sigrelay-wire/v2-dev-2-proto", "sigrelay-crypto/v2-dev-2-proto", "sigrelay-protocol/v2-dev-2-proto", "sigrelay-store/v2-dev-2-proto", "sigrelay-relay-interface/v2-dev-2-proto"]
+proto-fixtures = ["v2-dev-2-proto", "sigrelay-crypto/proto-fixtures"]
+proto-app = ["proto-fixtures", "sigrelay-store/proto-authority", "dep:sigrelay-relay-conformance", "sigrelay-relay-conformance/v2-dev-2-proto"]
+proto-network-app = ["proto-network"]
+proto-network = ["proto-app", "sigrelay-store/proto-network", "dep:sigrelay-session-public"]
+proto-cli = ["proto-app", "sigrelay-store/test-memory"]
+
+[dependencies]
+sha2 = { version = "=0.10.9", default-features = false }
+sigrelay-session-public = { path = "../../relay/session", default-features = false, features = ["v2-dev-2-proto"], optional = true }
+sigrelay-bridge = { package = "sigrelay-ffi", path = "../../core/ffi", default-features = false }
+sigrelay-relay-conformance = { path = "../../relay/conformance", optional = true, default-features = false }
+sigrelay-relay-interface = { path = "../../relay/interface", default-features = false }
+rustls = { version = "=0.23.46", default-features = false, features = ["std", "ring"] }
+sigrelay-wire = { path = "../../core/wire", default-features = false }
+sigrelay-crypto = { path = "../../core/crypto", default-features = false, features = ["client"] }
+sigrelay-protocol = { path = "../../core/protocol", default-features = false }
+sigrelay-store = { path = "../../core/store", default-features = false }
+zeroize = { version = "=1.9.0", default-features = false, features = ["alloc"] }
+getrandom = { version = "=0.4.3", default-features = false }
+
+[target.'cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))'.dependencies]
+libc = { version = "=0.2.189", default-features = false }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { version = "=0.22.4", default-features = false }
+
+[dev-dependencies]
+sigrelay-relay-conformance = { path = "../../relay/conformance", default-features = false }
+sigrelay-store = { path = "../../core/store", default-features = false, features = ["test-memory", "proto-authority"] }
+sigrelay-crypto = { path = "../../core/crypto", default-features = false, features = ["client", "relay-login", "proto-fixtures"] }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+string_slice = "deny"
+arithmetic_side_effects = "deny"
+
+# Optimized development binary; fixtures remain forbidden in release.
+[profile.proto-app]
+inherits = "release"
+debug-assertions = true

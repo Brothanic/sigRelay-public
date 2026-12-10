@@ -1,0 +1,17 @@
+[package]
+name = "sigrelay-relay-interface"
+version = "0.1.0"
+edition = "2021"
+publish = false
+[features]
+default = ["v2-dev-2"]
+v2-dev-2 = ["sigrelay-wire/v2-dev-2"]
+v2-dev-2-proto = ["sigrelay-wire/v2-dev-2-proto"]
+[dependencies]
+sigrelay-wire.workspace = true
+# V2-WIRE-007 final_envelope_digest check at admission (RELAY-A6B, F2-opus-02); the version core/crypto and the
+# native client already lock (no new package).
+sha2 = { version = "=0.10.9", default-features = false }
+
+[lints]
+workspace = true

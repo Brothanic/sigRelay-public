@@ -1,0 +1,246 @@
+#!/usr/bin/env python3
+"""The only way onto main (process 6.1). See docs/gates.md.
+
+  scripts/merge <branch> --review reviews/<note>.md [--review ...] [--long-evidence LOG]
+  scripts/merge --train <branch> [--head SHA] --review NOTE [--review ...] --train <branch> ... [--expect-main SHA]
+  scripts/merge --integrate-dev BRANCH --expect-dev BASE --expect-candidate SHA --review NOTE
+  scripts/merge --promote-dev --expect-main BASE --expect-dev SHA --promotion-date YYYY-MM-DD
+                [--expect-dev-tip SHA] --admission MERGE-RECORD [--admission MERGE-RECORD ...] --review NOTE
+  scripts/merge --reconcile RECORD-ID
+
+Freeze the reviewed range, apply lifecycle and review rules, and gate an exact
+detached candidate worktree. Store the verified evidence before the target
+compare-and-swap. Both dev modes require clean manager tracking checkouts and
+unheld main and dev refs. Pushing is separate.
+"""
+
+import argparse
+import datetime
+import os
+import sys
+import tempfile
+
+sys.dont_write_bytecode = True  # keep __pycache__ out of the tree
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from lib import capacity, common, devgrant, devmerge, evstore, mergeflow, mergetrain  # noqa: E402
+
+
+WORKSPACE_DEV_PROTOCOL = 3
+
+
+def report_main(main_ref, expected, advanced=False):
+    """Say what main actually is; never claim 'unchanged' without checking."""
+    try:
+        actual = mergeflow._rev(main_ref)
+    except Exception:  # noqa: BLE001
+        return "%s could not be read; verify it manually." % main_ref
+    if advanced and actual == expected:
+        return "%s is at %s (fast-forwarded)." % (main_ref, actual[:12])
+    if expected is None:
+        return "%s is at %s." % (main_ref, actual[:12])
+    if actual == expected:
+        return "%s is unchanged (%s)." % (main_ref, actual[:12])
+    return "%s is at %s, not the recorded %s; verify it manually." % (main_ref, actual[:12], expected[:12])
+
+
+def run(args, state):
+    try:
+        capacity.require_unscaled()
+    except ValueError as err:
+        raise mergeflow.Refused(str(err)) from err
+    grant = devgrant.read(args.argv, WORKSPACE_DEV_PROTOCOL) if args.integrate_dev or args.promote_dev else None
+    main_pin = mergeflow._rev(mergeflow.MAIN_REF) if args.main == "main" or args.integrate_dev else None
+    store_root = mergeflow.evidence_store(main=main_pin)
+    if not args.review:
+        raise mergeflow.Refused("at least one --review note is required")
+    mergeflow.require_main_unheld(args.main)
+    notes = mergeflow.read_notes(args.review)
+    if args.integrate_dev or args.promote_dev:
+        freeze = devmerge.freeze(args, store_root)
+        devgrant.require(grant, freeze, store_root)
+        state["authorized_dev"] = True
+        mergeflow.require_safe_paths(freeze["main"])
+        mergeflow.require_safe_paths(freeze["candidate"])
+        mergeflow.require_safe_history(freeze["main"], freeze["candidate"])
+    else:
+        mergeflow.require_dev_update("refs/heads/" + args.main, None)
+        guard = devmerge.ordinary_main_pin if args.main == "main" else None
+        if guard:
+            mergeflow.require_pinned_store(store_root, main_pin)
+        freeze = mergeflow.prepare(args.branch, args.main, guard=guard)
+        if guard:
+            mergeflow.require_pinned_store(store_root, freeze["main"], freeze["candidate"])
+        freeze.update(mode="merge-main" if args.main == "main" else "merge-branch",
+                      target_ref="refs/heads/" + args.main)
+    state["freeze"] = freeze
+    print("step 1: %s candidate %s (tree %s), %s base %s" % (
+        freeze["action"], freeze["candidate"][:12], freeze["tree"][:12], args.main, freeze["main"][:12]))
+    verify, items, provenance, fields = mergeflow.review_step, None, {}, {}
+    if freeze["action"] == "rebase":
+        fields["source_branch_head"] = freeze["branch_head"]
+    if args.promote_dev:
+        items, provenance, receipts, families, drift = devmerge.verify_admissions(freeze, args.admission, store_root)
+        fields = {"promotion_date": args.promotion_date, "admission_ids": [r["id"] for r in receipts],
+                  "admissions": receipts, "deferral_drift": drift,
+                  "live_dev": freeze["verify_refs"][mergeflow.DEV_REF]}
+        verify = lambda frozen, note_bytes: devmerge.review_promotion(frozen, note_bytes, receipts, families)
+    else:
+        plan = devmerge.LongPlan()
+        base, candidate = freeze["main"], freeze["candidate"]
+        if args.integrate_dev:
+            verify = devmerge.review_dev
+            plan.member(base, candidate, candidate)
+            plan.validate_history(base, candidate)
+        plan.aggregate(base, candidate, candidate_only=freeze["mode"] == "merge-main")
+        items, provenance = plan.items(candidate), plan.provenance
+    _, paths = verify(freeze, notes)
+    state["long_provenance"] = provenance
+    life = mergeflow.lifecycle_step(freeze)
+    workdir = state["workdir"] = tempfile.mkdtemp(prefix="sigrelay-merge-check-")
+    os.rmdir(workdir)
+    bundles, long_ids, commands = mergeflow.check_step(freeze, paths, workdir, args.long_evidence, life, items=items)
+    print("step 2: checks passed: %s" % ", ".join(sorted(bundles)))
+    summary, _ = verify(freeze, notes)
+    print("step 3: review verified (%d approving note(s))" % len(summary["approving_notes"]))
+    record_path, final = devmerge.store(store_root, freeze, summary, notes, bundles, long_ids, commands,
+                                       os.path.join(workdir, ".gitleaks.toml"), long_provenance=provenance, **fields)
+    digest = devmerge.record_digest(record_path)
+    state.update(final=final, record_sha384=digest)
+    print("step 4: stored %s (sha384 %s)" % (record_path, digest[:16]))
+    if freeze["mode"] != "merge-branch":
+        devmerge.prepare_outcome(final, freeze, digest)
+        state["prepared"] = True
+        freeze["ref_message"] = devmerge.ref_message(digest)
+    if args.integrate_dev:
+        freeze["admission_ref"] = devmerge.admission_ref(os.path.basename(final), digest)
+    with common.blocked_signals():
+        if grant:
+            devgrant.require(grant, freeze, store_root)
+        evstore.require_final_record(store_root, final)
+        mergeflow.fast_forward(freeze, args.main)
+        state["main_advanced"] = True
+        devmerge.finish(final, freeze, True, record_sha384=digest)
+    print("step 5: %s %s -> %s" % (args.main, freeze["main"][:12], freeze["candidate"][:12]))
+
+
+def parse(argv):
+    p = argparse.ArgumentParser(prog="scripts/merge", allow_abbrev=False)
+    p.add_argument("branch", nargs="?")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--integrate-dev", metavar="BRANCH")
+    mode.add_argument("--promote-dev", action="store_true")
+    mode.add_argument("--reconcile", metavar="RECORD-ID")
+    p.add_argument("--expect-main", metavar="SHA")
+    p.add_argument("--expect-dev", metavar="SHA")
+    p.add_argument("--expect-dev-tip", metavar="SHA")
+    p.add_argument("--expect-candidate", metavar="SHA")
+    p.add_argument("--promotion-date", metavar="YYYY-MM-DD")
+    p.add_argument("--admission", action="append", default=[], metavar="MERGE-RECORD")
+    p.add_argument("--review", action="append", default=[], metavar="NOTE")
+    p.add_argument("--main")
+    p.add_argument("--long-evidence", metavar="LOG", help="passing long-tier log of the exact candidate tree, "
+                   "with its complete <LOG>.d report folder (raw logs); read once, validated and stored as read")
+    args = p.parse_args(argv)
+    dev = args.integrate_dev is not None or args.promote_dev
+    promotion_metadata = args.expect_main is not None or args.promotion_date is not None or args.admission \
+        or args.expect_dev_tip is not None
+    if args.reconcile is not None:
+        if (args.branch is not None or args.main is not None or args.long_evidence is not None or args.review
+                or args.expect_dev is not None or args.expect_candidate is not None or promotion_metadata):
+            p.error("--reconcile runs on its own")
+        return args
+    if args.main and args.main.casefold() in ("dev", mergeflow.DEV_REF):
+        p.error("local dev may advance only through --integrate-dev")
+    if dev:
+        if args.branch is not None or args.main is not None or args.long_evidence is not None:
+            p.error("dev modes set their own target and use only live gate runs")
+        other_pin = args.expect_main if args.promote_dev else args.expect_candidate
+        if not all(devmerge.SHA.fullmatch(pin or "") for pin in (args.expect_dev, other_pin)):
+            p.error("dev modes require full frozen commit pins")
+        if args.promote_dev:
+            if args.expect_dev_tip is not None and not devmerge.SHA.fullmatch(args.expect_dev_tip):
+                p.error("--expect-dev-tip requires a full commit pin")
+            if args.expect_candidate is not None or not args.admission or args.promotion_date is None:
+                p.error("promotion requires a date and ordered admission receipts")
+            try:
+                if datetime.date.fromisoformat(args.promotion_date).isoformat() != args.promotion_date:
+                    raise ValueError
+            except ValueError:
+                p.error("--promotion-date must be YYYY-MM-DD")
+        elif promotion_metadata:
+            p.error("promotion metadata requires --promote-dev")
+    elif not args.branch or promotion_metadata or args.expect_dev is not None or args.expect_candidate is not None:
+        p.error("specify a candidate branch or an explicit dev mode")
+    args.main = "dev" if args.integrate_dev is not None else (args.main or "main")
+    return args
+
+
+def main(argv):
+    if "--train" in argv:
+        return mergetrain.main(argv)
+    common.install_signal_handlers()
+    args = parse(argv)
+    args.argv = argv
+    if args.reconcile is not None:
+        try:
+            devmerge.reconcile(args.reconcile)
+        except (mergeflow.Refused, OSError, ValueError, common.GitError) as err:
+            print("REFUSED: could not reconcile prepared outcome (%s)" % type(err).__name__, file=sys.stderr)
+            return 2
+        print("reconciled outcome for %s" % args.reconcile)
+        return 0
+    state = {"freeze": None, "workdir": None, "final": None, "main_advanced": False}
+    code = 0
+    cleanup_failure, retained = None, None
+    pending_exit = None
+    try:
+        run(args, state)
+    except (mergeflow.Refused, evstore.StoreError) as err:
+        if isinstance(err, mergeflow.GateFailed):
+            state["gate_failure"] = err
+        print("REFUSED: %s" % err, file=sys.stderr)
+        code = 2
+    except Exception as err:  # noqa: BLE001 - details stay out of the console (process 2.2)
+        print("ERROR: %s during the merge" % type(err).__name__, file=sys.stderr)
+        code = 3
+    except SystemExit as err:
+        code = err.code
+        pending_exit = err
+    finally:
+        if state["workdir"] and os.path.exists(state["workdir"]):
+            if code != 0 and not state["main_advanced"]:
+                try:
+                    retained = mergeflow.retain_refused_checks(state["workdir"])
+                    if retained:
+                        print("refused check diagnostics: %s" % retained, file=sys.stderr)
+                except (Exception, SystemExit, KeyboardInterrupt):  # retain the primary status and always clean up
+                    print("ERROR: could not retain refused check diagnostics", file=sys.stderr)
+            try:
+                mergeflow.remove_worktree(state["workdir"])
+            except Exception:
+                cleanup_failure = state["workdir"]
+                print("ERROR: temporary worktree cleanup failed: %s" % cleanup_failure, file=sys.stderr)
+                if code == 0:
+                    code = 4
+    freeze = state["freeze"]
+    expected = (freeze["candidate"] if state["main_advanced"] else freeze["main"]) if freeze else None
+    print(report_main(args.main, expected, state["main_advanced"]), file=sys.stderr)
+    if state["final"] and (state["main_advanced"] or not state.get("prepared")):
+        try:
+            devmerge.finish(state["final"], freeze, state["main_advanced"], code, cleanup_failure,
+                            state.get("record_sha384"))
+        except Exception:  # noqa: BLE001 - the console line above already states the verified main
+            print("could not write outcome.json in %s" % state["final"], file=sys.stderr)
+    if args.promote_dev and state.get("authorized_dev") and code and not state["main_advanced"]:
+        try:
+            devmerge.failure_receipt(args, state, retained)
+        except OSError:
+            print("could not write promotion failure receipt", file=sys.stderr)
+    if pending_exit is not None:
+        raise pending_exit
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,45 @@
+# Clippy configuration (process 3.4). Reviewed check machinery.
+#
+# The panic lints (unwrap_used, expect_used, indexing_slicing, panic, unreachable,
+# todo, unimplemented, string_slice, arithmetic_side_effects) are denied for the
+# crates in gates/strict-crates.toml by scripts/check and inherited by all five
+# crates from core/Cargo.toml. Item-local deferrals cite V2-CRATE-002.
+# Tests may still unwrap and index.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+
+# Pure protocol (wire, protocol): no clock, file, network or randomness APIs; they are
+# passed in through small interfaces. Denied only for crates marked pure = true in
+# gates/strict-crates.toml (other crates run clippy with these two lints allowed).
+disallowed-methods = [
+  { path = "std::time::SystemTime::now", reason = "pure protocol: pass time in" },
+  { path = "std::time::Instant::now", reason = "pure protocol: pass time in" },
+  { path = "std::fs::read", reason = "pure protocol: no file I/O" },
+  { path = "std::fs::read_to_string", reason = "pure protocol: no file I/O" },
+  { path = "std::fs::write", reason = "pure protocol: no file I/O" },
+  { path = "std::fs::File::open", reason = "pure protocol: no file I/O" },
+  { path = "std::fs::File::create", reason = "pure protocol: no file I/O" },
+  { path = "std::fs::OpenOptions::open", reason = "pure protocol: no file I/O" },
+  { path = "std::net::TcpStream::connect", reason = "pure protocol: no network" },
+  { path = "std::net::TcpListener::bind", reason = "pure protocol: no network" },
+  { path = "std::net::UdpSocket::bind", reason = "pure protocol: no network" },
+  { path = "std::env::var", reason = "pure protocol: no ambient configuration" },
+  { path = "getrandom::fill", reason = "pure protocol: pass randomness in", allow-invalid = true },
+  { path = "getrandom::getrandom", reason = "pure protocol: pass randomness in", allow-invalid = true },
+  { path = "rand::random", reason = "pure protocol: pass randomness in", allow-invalid = true },
+  { path = "rand::thread_rng", reason = "pure protocol: pass randomness in", allow-invalid = true },
+  { path = "rand::rng", reason = "pure protocol: pass randomness in", allow-invalid = true },
+]
+disallowed-types = [
+  { path = "std::time::SystemTime", reason = "pure protocol: pass time in" },
+  { path = "std::time::Instant", reason = "pure protocol: pass time in" },
+  { path = "std::fs::File", reason = "pure protocol: no file I/O" },
+  { path = "std::net::TcpStream", reason = "pure protocol: no network" },
+  { path = "std::net::TcpListener", reason = "pure protocol: no network" },
+  { path = "std::net::UdpSocket", reason = "pure protocol: no network" },
+  { path = "rand_core::OsRng", reason = "pure protocol: pass randomness in", allow-invalid = true },
+  { path = "rand::rngs::OsRng", reason = "pure protocol: pass randomness in", allow-invalid = true },
+  { path = "rand::rngs::ThreadRng", reason = "pure protocol: pass randomness in", allow-invalid = true },
+]

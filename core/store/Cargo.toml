@@ -1,0 +1,28 @@
+[package]
+name = "sigrelay-store"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[features]
+default = ["v2-dev-2"]
+v2-dev-2 = ["sigrelay-wire/v2-dev-2", "sigrelay-protocol/v2-dev-2"]
+v2-dev-2-proto = ["sigrelay-wire/v2-dev-2-proto", "sigrelay-protocol/v2-dev-2-proto"]
+test-memory = []
+proto-authority = []
+proto-network = ["v2-dev-2-proto", "dep:sigrelay-crypto", "sigrelay-crypto/v2-dev-2-proto"]
+
+[dependencies]
+sigrelay-crypto = { path = "../crypto", default-features = false, optional = true }
+sigrelay-wire = { path = "../wire", default-features = false }
+sigrelay-protocol = { path = "../protocol", default-features = false }
+zeroize = { version = "=1.9.0", default-features = false, features = ["alloc"] }
+
+chacha20poly1305 = { version = "=0.11.0", default-features = false, features = ["alloc", "zeroize"] }
+hkdf = { version = "=0.13.0", default-features = false }
+hmac = { version = "=0.13.0", default-features = false, features = ["zeroize"] }
+sha2 = { version = "=0.11.0", default-features = false }
+subtle = "=2.6.1"
+
+[lints]
+workspace = true

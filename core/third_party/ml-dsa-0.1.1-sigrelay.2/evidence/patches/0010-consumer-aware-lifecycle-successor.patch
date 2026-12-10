@@ -1,0 +1,67 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 09af0f8..11598c9 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -478,7 +478,7 @@ checksum = "f8ca58f447f06ed17d5fc4043ce1b10dd205e060fb3ce5b979b8ed8e59ff3f79"
+ 
+ [[package]]
+ name = "ml-dsa"
+-version = "0.1.1-sigrelay.1"
++version = "0.1.1-sigrelay.2"
+ dependencies = [
+  "const-oid",
+  "criterion",
+diff --git a/Cargo.toml b/Cargo.toml
+index f50748a..f816a85 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -13,7 +13,7 @@
+ edition = "2024"
+ rust-version = "1.85"
+ name = "ml-dsa"
+-version = "0.1.1-sigrelay.1"
++version = "0.1.1-sigrelay.2"
+ publish = false
+ build = false
+ exclude = [
+@@ -211,3 +211,5 @@ unreachable_pub = "warn"
+ unsafe_code = "forbid"
+ unused_lifetimes = "warn"
+ unused_qualifications = "warn"
++
++[workspace]
+diff --git a/SIGRELAY-DOWNSTREAM.md b/SIGRELAY-DOWNSTREAM.md
+index e4a2af6..68641e9 100644
+--- a/SIGRELAY-DOWNSTREAM.md
++++ b/SIGRELAY-DOWNSTREAM.md
+@@ -1,20 +1,25 @@
+ # DEVELOPMENT_ONLY_NOT_DELIVERABLE
+ 
+ This directory is a private, checked-in downstream copy of crates.io
+-`ml-dsa 0.1.1`. It exists only so sigRelay can develop and test the Bundle 5
+-provider seam without weakening its security requirements.
++`ml-dsa 0.1.1`. Package version `0.1.1-sigrelay.2` is the lifecycle-only
++successor to accepted `.1`; every Rust source file is byte-identical to `.1`.
++It exists only so sigRelay can develop and test the Bundle 5 provider seam
++without weakening its security requirements.
+ 
+ Current downstream hardening state:
+ 
+ - the exact crates.io archive is retained and hash-pinned in `../evidence/`;
+ - both upstream license files are retained byte-for-byte;
+ - the exact two-commit patch from RustCrypto PR 1386 is applied;
+-- the package metadata uses version `0.1.1-sigrelay.1` and `publish = false`;
++- the package metadata uses version `0.1.1-sigrelay.2` and `publish = false`;
+ - sigRelay's reviewed source-level zeroization and fallible randomized-signing
+   hardening is applied and recorded as an ordered downstream patch;
+-- a separately recorded lockfile patch binds version `0.1.1-sigrelay.1` and
++- a separately recorded lockfile transition binds version `0.1.1-sigrelay.2` and
+   the required zeroize dependency edges for locked/offline library gates;
+-- no sigRelay production dependency points at this source yet;
++- immutable evidence does not hard-code a present-tense consumer claim;
++- the verifier requires explicit `source-only` or `integrated-core` state and
++  proves the selected state against the native manifest, lock, and metadata;
++- `integrated-core` verification is capability for a later reviewed phase; it is not authorization to switch a consumer; and
+ - no upstream maintainer has been contacted by this work.
+ 
+ The source patch covers the identified Rust-owned key-derivation and

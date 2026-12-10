@@ -1,0 +1,22 @@
+[workspace]
+members = ["wire", "crypto", "protocol", "store", "ffi"]
+exclude = ["third_party/ml-dsa-0.1.1-sigrelay.2/source"]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+
+[workspace.lints.rust.unexpected_cfgs]
+level = "warn"
+check-cfg = ["cfg(kani)"]
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+unreachable = "deny"
+todo = "deny"
+unimplemented = "deny"
+string_slice = "deny"
+arithmetic_side_effects = "deny"

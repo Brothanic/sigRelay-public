@@ -1,0 +1,36 @@
+[package]
+name = "sigrelay-relay-postgres"
+version = "0.1.0"
+edition = "2021"
+publish = false
+[features]
+default = ["v2-dev-2"]
+v2-dev-2 = ["sigrelay-wire/v2-dev-2", "sigrelay-relay-interface/v2-dev-2", "sigrelay-relay-edge/v2-dev-2"]
+v2-dev-2-proto = ["sigrelay-wire/v2-dev-2-proto", "sigrelay-relay-interface/v2-dev-2-proto", "sigrelay-relay-edge/v2-dev-2-proto"]
+# META042 C4b r2 (C4B-SOL-02): labelled fault hooks for this crate's own tests only. Never enabled by a production
+# consumer; the self dev-dependency below turns it on for this package's test builds.
+test-hooks = []
+[dependencies]
+# Compile out postgres/tokio-postgres parameter and notice logging, even if a host installs a logger.
+log = { version = "=0.4.35", features = ["max_level_off", "release_max_level_off"] }
+sigrelay-wire.workspace = true
+sigrelay-relay-interface.workspace = true
+postgres = "=0.19.12"
+sigrelay-relay-edge = { path = "../edge", default-features = false }
+sigrelay-relay-hostclock = { path = "../hostclock" }
+[dev-dependencies]
+# Test-only generation of the peer-signed BOOTSTRAP fixture.
+ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["alloc", "fast", "zeroize"] }
+ml-dsa = { path = "../../core/third_party/ml-dsa-0.1.1-sigrelay.2/source", version = "=0.1.1-sigrelay.2", default-features = false, features = ["alloc", "rand_core", "zeroize"] }
+rand = "=0.10.3"
+sigrelay-relay-postgres = { path = ".", default-features = false, features = ["test-hooks"] }
+sigrelay-relay-conformance = { path = "../conformance", default-features = false }
+sigrelay-native = { path = "../../client/native", default-features = false }
+sigrelay-crypto = { path = "../../core/crypto", default-features = false, features = ["client", "relay-login", "proto-fixtures"] }
+rustls = { version = "=0.23.46", default-features = false, features = ["std", "ring"] }
+zeroize = "=1.9.0"
+base64 = "=0.22.1"
+memchr = "=2.8.3"
+
+[lints]
+workspace = true

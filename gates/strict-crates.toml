@@ -1,0 +1,10 @@
+# V2-CRATE-002: strict pure crates, with explicit source-local legacy deferrals.
+[[crate]]
+name = "sigrelay-wire"
+workspace = "core"
+pure = true
+
+[[crate]]
+name = "sigrelay-protocol"
+workspace = "core"
+pure = true

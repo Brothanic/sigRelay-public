@@ -1,0 +1,20 @@
+# Record limits (process 2.3). Sizes in bytes. Read by scripts/check; existing
+# oversize records are in the size baseline and may only shrink (cleanup step 5
+# shortens them). The workspace records are checked by tools/check-workspace.py.
+
+[[record]]
+path = "README.md"
+limit = 5120
+
+[[record]]
+path = "project/board.md"   # the repository current-state page
+limit = 10240
+
+[[record]]
+path = "project/tasks/*.md"
+limit = 20480
+
+[[budget]]
+name = "session-start"   # what a new session must read first, repository side
+paths = ["AGENTS.md", "docs/invariants.md", "project/board.md"]
+limit = 40960

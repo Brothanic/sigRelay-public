@@ -1,0 +1,68 @@
+--- a/SIGRELAY-DOWNSTREAM.md
++++ b/SIGRELAY-DOWNSTREAM.md
+@@ -12,6 +12,8 @@
+ - the package metadata uses version `0.1.1-sigrelay.1` and `publish = false`;
+ - sigRelay's reviewed source-level zeroization and fallible randomized-signing
+   hardening is applied and recorded as an ordered downstream patch;
++- a separately recorded lockfile patch binds version `0.1.1-sigrelay.1` and
++  the required zeroize dependency edges for locked/offline library gates;
+ - no sigRelay production dependency points at this source yet;
+ - no upstream maintainer has been contacted by this work.
+ 
+@@ -21,6 +23,12 @@
+ feature directly enables `shake/zeroize`. Randomized signing uses a fallible
+ core and maps attempt exhaustion to opaque `signature::Error`.
+ 
++The supported archive-complete validation surface is the library with
++`alloc,rand_core,zeroize`: locked/offline check, 40+ focused/library tests, and
++library clippy with warnings denied. The published crates.io archive excludes
++the upstream Wycheproof/key-generation/signature-generation fixture files, so
++full-package fixture tests are neither claimed nor fabricated here.
++
+ This is a source-level lifetime claim only. It does not prove erasure of
+ compiler-generated moves, registers, spill slots, allocator copies, abort
+ paths, crash dumps, swap, hibernation, or hardware remnants. It also does not
+--- a/src/signing.rs
++++ b/src/signing.rs
+@@ -27,7 +27,7 @@
+     common::Generate,
+     signature::{
+         RandomizedDigestSigner, RandomizedMultipartSigner, RandomizedSigner,
+-        rand_core::TryCryptoRng,
++        rand_core::{TryCryptoRng, TryRng},
+     },
+ };
+ 
+@@ -242,7 +242,10 @@
+ #[cfg(feature = "rand_core")]
+ impl<P: MlDsaParams> Generate for SigningKey<P> {
+     fn try_generate_from_rng<R: TryCryptoRng + ?Sized>(rng: &mut R) -> Result<Self, R::Error> {
+-        let seed = ScopedSecret::new(Seed::try_generate_from_rng(rng)?);
++        // Establish the scope-bound zeroizing owner before any fallible fill so
++        // a partially written seed is cleaned on every RNG error path.
++        let mut seed = ScopedSecret::new(Seed::default());
++        TryRng::try_fill_bytes(rng, &mut seed)?;
+         Ok(Self::from_seed(&seed))
+     }
+ }
+@@ -937,6 +940,20 @@
+     }
+ 
+     #[test]
++    fn sigrelay_key_generation_partial_rng_failure_is_raii_cleaned() {
++        let mut rng = PartialFailureRng { consumed: 0 };
++        let before_drops = SECRET_SCOPE_DROP_COUNT.load(Ordering::Relaxed);
++
++        let generated = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
++            SigningKey::<MlDsa65>::try_generate_from_rng(&mut rng)
++        }));
++
++        assert!(matches!(generated, Ok(Err(TestRngError))));
++        assert_eq!(rng.consumed, 16);
++        assert!(SECRET_SCOPE_DROP_COUNT.load(Ordering::Relaxed) > before_drops);
++    }
++
++    #[test]
+     fn sigrelay_success_and_both_rejection_branches_cross_raii_cleanup() {
+         FIRST_REJECTION_COUNT.store(0, Ordering::Relaxed);
+         SECOND_REJECTION_COUNT.store(0, Ordering::Relaxed);

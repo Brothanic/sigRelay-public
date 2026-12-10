@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Run independent unittest modules with bounded workers and deterministic output."""
+import argparse
+from concurrent.futures import ProcessPoolExecutor
+import io
+import multiprocessing
+import os
+import sys
+import time
+import unittest
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lib import common, testsrun
+
+
+def cases(suite):
+    for test in suite:
+        if isinstance(test, unittest.TestSuite):
+            yield from cases(test)
+        else:
+            yield test
+
+
+def run_module(task):
+    start, names = task
+    os.environ["CARGO_BUILD_JOBS"] = "1"
+    sys.path.insert(0, start)
+    stream = io.StringIO()
+    suite = unittest.defaultTestLoader.loadTestsFromNames(names)
+    result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
+    # Emit method headers together before any failure details. The normal parser
+    # must still reconcile every identity and the aggregate footer, including subtests.
+    text = stream.getvalue()
+    boundary = text.find("\n" + "=" * 70)
+    summary = text.rfind("\n" + "-" * 70)
+    if summary < 0:
+        raise RuntimeError("unittest did not produce a summary")
+    headers = text[:boundary if boundary >= 0 else summary]
+    details = text[boundary:summary] if boundary >= 0 else ""
+    return (headers, details, result.testsRun, len(result.failures), len(result.errors),
+            len(result.skipped), len(result.expectedFailures), len(result.unexpectedSuccesses))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--start', required=True)
+    parser.add_argument('--workers', type=int, choices=(1, 2, 3), default=1)
+    parser.add_argument('--exclude', action='append', default=[])
+    parser.add_argument('--include', action='append', default=[])
+    args = parser.parse_args()
+    common.install_signal_handlers()
+    started = time.monotonic()
+    start = os.path.abspath(args.start)
+    groups = {}
+    matched = set()
+    included = set()
+    for test in cases(unittest.defaultTestLoader.discover(start)):
+        name = test.id()
+        exclusions = testsrun.unittest_matching(name, args.exclude)
+        inclusions = testsrun.unittest_matching(name, args.include)
+        included.update(inclusions)
+        matched.update(exclusions)
+        if not exclusions and (not args.include or inclusions):
+            groups.setdefault(name.split('.')[0], []).append(name)
+    if set(args.exclude) - matched:
+        parser.error("exclude pattern(s) matched no tests: " + ", ".join(sorted(set(args.exclude) - matched)))
+    if set(args.include) - included:
+        parser.error("include pattern(s) matched no tests: " + ", ".join(sorted(set(args.include) - included)))
+    tasks = [(start, groups[name]) for name in sorted(groups)]
+    if args.workers == 1:
+        rows = list(map(run_module, tasks))
+    else:
+        # Spawn isolates fixtures and process-local mocks. A dead worker raises
+        # BrokenProcessPool instead of leaving map waiting for a lost result.
+        with ProcessPoolExecutor(max_workers=args.workers, mp_context=multiprocessing.get_context('spawn')) as pool:
+            rows = list(pool.map(run_module, tasks))
+    print(testsrun.unittest_selection_header(name for names in groups.values() for name in names))
+    for row in rows:
+        print(row[0], end="" if row[0].endswith("\n") else "\n")
+    for row in rows:
+        if row[1]:
+            print(row[1].strip())
+    counts = [sum(row[i] for row in rows) for i in range(2, 8)]
+    tests, failures, errors, skipped, expected, unexpected = counts
+    print('\n' + '-' * 70)
+    print('Ran %d tests in %.3fs\n' % (tests, time.monotonic() - started))
+    fields = [(name, value) for name, value in zip(
+        ('failures', 'errors', 'skipped', 'expected failures', 'unexpected successes'), counts[1:]) if value]
+    failed = failures or errors or unexpected
+    print(('FAILED' if failed else 'OK') +
+          (' (' + ', '.join('%s=%d' % row for row in fields) + ')' if fields else ''))
+    return 1 if failed else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

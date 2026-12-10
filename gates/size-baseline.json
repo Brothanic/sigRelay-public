@@ -1,0 +1,5 @@
+{
+  "entries": {},
+  "rule": "process 3.2 ratchet: entries may shrink or be removed, never grow or be added",
+  "version": 1
+}

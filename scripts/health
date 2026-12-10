@@ -1,0 +1,273 @@
+#!/usr/bin/env python3
+"""Health figures for the monthly owner status (process 9.2, 3.2.1). See docs/gates.md.
+
+  scripts/health [--json] [--logs DIR]
+
+Reads the working tree, gates/ and the latest scripts/check logs; reads merge records
+from the evidence store when it is set. Figures that cannot be computed say why.
+"""
+
+import argparse
+import glob
+import json
+import os
+import re
+import sys
+
+sys.dont_write_bytecode = True  # keep __pycache__ out of the tree
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from lib import checkrun, common, deps, evbundle, gatepolicy, gateresults, knownfail, lifecycle, longev, mergeflow, \
+    sizes, sources, testcheck, testsrun, pathtriggers  # noqa: E402
+
+
+def latest_logs(folder):
+    """Latest log per tier, by file name time stamp."""
+    out = {}
+    for path in sorted(glob.glob(os.path.join(folder, "check-*.json"))):
+        tier = os.path.basename(path)[:-5].rsplit("-", 1)[-1]
+        out[tier] = path
+    return out
+
+
+def size_figures(measured):
+    return {
+        "largest_production_file": top_measured(measured, "file", False),
+        "largest_production_function": top_measured(measured, "function", False),
+        "largest_test_file": top_measured(measured, "file", True),
+        "largest_test_function": top_measured(measured, "function", True),
+        "hard_violations": sum(1 for f in measured if f["level"] == "hard"),
+        "soft_crossings": sum(1 for f in measured if f["level"] == "soft"),
+        "files_with_unmeasured_functions": sum(1 for f in measured if f["level"] == "unmeasured"),
+    }
+
+
+def top_measured(findings, kind, test):
+    rows = [f for f in findings if f["kind"] == kind and f["test"] == test]
+    best = max(rows, key=lambda f: f["value"], default=None)
+    return {"key": best["key"], "lines": best["value"]} if best else "none above the soft limit"
+
+
+def dependency_count():
+    active, _ = deps.load()
+    counts = {}
+    for row in active:
+        path = os.path.join(common.ROOT, row["path"])
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        if path.endswith("Cargo.lock"):
+            counts[row["path"]] = text.count("[[package]]")
+        elif path.endswith("pubspec.lock"):
+            counts[row["path"]] = len(re.findall(r"^  [A-Za-z0-9_]+:$", text, re.M))
+        elif path.endswith("package-lock.json"):
+            counts[row["path"]] = len([k for k in json.loads(text).get("packages", {}) if k])
+        else:
+            counts[row["path"]] = len(re.findall(r"^\s+\S+ v\d", text, re.M))
+    return counts
+
+
+def from_logs(logs):
+    out = {"suite_times_seconds": {}, "quarantined": None, "open_advisories": None, "last_long_run": None}
+    for tier, path in logs.items():
+        with open(path, encoding="utf-8") as handle:
+            rec = json.load(handle)
+        out["suite_times_seconds"][tier] = {"wall": rec.get("wall_seconds"), "result": rec.get("result"),
+                                            "started": rec.get("started"), "cache": rec["environment"]["cache_state"]}
+        for check in rec["checks"]:
+            if check["name"].startswith("tests:") and check["details"].get("totals"):
+                out["quarantined"] = check["details"]["totals"]["quarantined"]
+            if check["name"] == "deps:osv":
+                out["open_advisories"] = out["open_advisories"] or {}
+                out["open_advisories"]["osv"] = check["details"].get("vulnerabilities")
+            if check["name"] == "deps:cargo-deny":
+                out["open_advisories"] = out["open_advisories"] or {}
+                out["open_advisories"]["cargo-deny"] = check["details"].get("problems")
+        if tier == "long":
+            out["last_long_run"] = {"started": rec.get("started"), "result": rec.get("result")}
+    return out
+
+
+def merge_reviews():
+    try:
+        root = mergeflow.evidence_store()
+    except mergeflow.Refused as err:
+        return "unavailable: %s" % err
+    rows = []
+    for path in sorted(glob.glob(os.path.join(root, "merges", "*", "merge-record.json"))):
+        with open(path, encoding="utf-8") as handle:
+            rec = json.load(handle)
+        touched = rec["review"].get("review_paths_touched", [])
+        if touched:
+            rows.append({"candidate": rec["candidate"][:12], "paths": len(touched),
+                         "cross_family_notes": rec["review"].get("cross_family_notes")})
+    return rows
+
+
+def load_bundles(logs):
+    """{tier: evbundle.Bundle or 'unreadable: ...'} for the latest log of each tier."""
+    out = {}
+    for tier, path in logs.items():
+        try:
+            out[tier] = evbundle.load(path)
+        except (evbundle.BundleError, OSError) as err:
+            out[tier] = "unreadable: %s" % (err if isinstance(err, evbundle.BundleError) else type(err).__name__)
+    return out
+
+
+def source_problems(rec, now, digests):
+    """Why a saved record cannot vouch for the current index and worktree (process 3.2.1)."""
+    src = rec.get("source") or {}
+    problems = []
+    if now.get("dirty"):
+        problems.append("the current index or worktree is not clean")
+    if any(src.get(k) != now.get(k) for k in ("head", "head_tree", "index_sha384", "dirty", "dirty_sha384")):
+        problems.append("the logged source is not the current source")
+    if (rec.get("source_validation") or {}).get("unchanged") is not True or rec.get("source_final") != src:
+        problems.append("the logged run did not verify its source unchanged")
+    if rec.get("config_sha384") != digests:
+        problems.append("the logged configuration is not the current configuration")
+    return problems
+
+
+def tier_problems(bundle, tier, now, digests, items, policy=None):
+    """Problems that stop a fast/full log from proving the current source green (empty: it does).
+
+    Besides source, configuration and plan identity, every configured item needs exactly one
+    run validated like Long evidence (longev.tier_runs_problems): derived command and cwd,
+    typed outcome fields, exit 0, no timeout, harness problem or quarantine, non-empty
+    passing results that reconcile with the counts, and a raw log in the bundle that hashes
+    to its reference and re-parses to the same results."""
+    if not isinstance(bundle, evbundle.Bundle):
+        return [bundle or "no %s log" % tier]
+    rec = bundle.record
+    problems = evbundle.problems(bundle) + source_problems(rec, now, digests)
+    if rec.get("tier") != tier or rec.get("result") != "pass":
+        problems.append("not a passing %s record" % tier)
+    checks = rec.get("checks") or []
+    if policy is not None:
+        plan = gatepolicy.plan_problems(rec, tier, policy)
+        problems += plan or gateresults.problems(bundle, now["head"], policy)
+    elif [c.get("step") for c in checks] != [name for name, _ in checkrun.plan(tier, False, None)] or \
+            any(c.get("status") != "pass" for c in checks):
+        problems.append("the record does not hold every %s check, each passing" % tier)
+    runs = [r for c in checks if c.get("name") == "tests:" + tier for r in (c.get("details") or {}).get("items", [])]
+    expected = testsrun.items_for(tier, items)
+    # GATE-COVERAGE r5 (round 4 F6-gpt-01): the registry the records are judged against must hold the required items.
+    problems += testsrun.required_item_problems(items, tier, policy=policy)
+    details = next((c.get("details") or {} for c in checks if c.get("name") == "tests:" + tier), {})
+    skipped = details.get("path_skipped", [])
+    reason = details.get("path_skip_reason")
+    reason = reason if isinstance(reason, dict) else {}
+    paths = reason.get("changed_paths")
+    valid_paths = isinstance(paths, list) and all(isinstance(p, str) for p in paths)
+    if tier == "fast" and skipped and policy is not None and policy.receipt:
+        base = rec.get("check_base")
+        try:
+            if not isinstance(base, str) or mergeflow._rev(base) != base or not mergeflow._ancestor(base, now["head"]):
+                raise ValueError("unresolved Fast base")
+            valid_paths = valid_paths and paths == mergeflow.changed_paths(base, now["head"])
+        except (ValueError, common.GitError):
+            valid_paths = False
+    allowed = [i["id"] for i in expected if i.get("paths") and valid_paths and
+               not pathtriggers.matches(i, paths)]
+    if skipped:
+        if (tier != "fast" or not isinstance(skipped, list) or
+                any(not isinstance(s, str) for s in skipped) or
+                sorted(skipped) != sorted(allowed) or reason.get("reason") != "no matching changed paths"):
+            problems.append("invalid path-skipped test items or skip reason")
+        else:
+            expected = [i for i in expected if i["id"] not in skipped]
+    if sorted(str(r.get("id")) for r in runs) != sorted(i["id"] for i in expected) or any(
+            r.get("config") != testsrun.item_config(i) for i in expected for r in runs if r.get("id") == i["id"]):
+        problems.append("the logged test items are not the configured %s items" % tier)
+    # F-2: every expected run must have actually run and passed, bound to its raw log
+    problems += longev.tier_runs_problems(
+        rec, tier, expected, bundle, bound=bool(policy and policy.receipt),
+        mandates=policy.required if policy is not None else testsrun.REQUIRED)
+    if problems:
+        return problems
+    try:
+        entries = testcheck.frozen_quarantine(now["head"], rec)
+    except (ValueError, KeyError, TypeError):
+        return ["could not verify the frozen known-failure policy"]
+    return testcheck.summary_problems(details, entries)
+
+
+def long_problems(bundle, item, now, digests, full=None, catalog=None, policy=None):
+    if not isinstance(bundle, evbundle.Bundle):
+        return ["incomplete: no current passing long run (%s)" % (bundle or "no long log")]
+    problems = evbundle.problems(bundle) + source_problems(bundle.record, now, digests)
+    freeze = {"candidate": now.get("head"), "tree": now.get("head_tree")}
+    try:
+        entries = testcheck.frozen_quarantine(now["head"], bundle.record)
+    except (ValueError, KeyError, TypeError):
+        return problems + ["could not verify the frozen Long known-failure policy"]
+    return problems + longev.validate(bundle.record, [item], freeze, digests, bundle, full=full,
+                                      catalog=catalog, entries=entries, policy=policy)
+
+
+def clean_status(measured, entries, baseline, logs, now, digests, items, budget, policy=None):
+    """Process 3.2.1: computed from current-source evidence; any unknown is not clean.
+
+    logs: {tier: evbundle.Bundle or reason}; now: checkrun.source_state() of the current
+    index and worktree; digests: current configuration SHA-384s; items: current test items."""
+    hard = sorted(f["key"] for f in measured if f["level"] == "hard")
+    out = {"size_baseline_empty": not baseline, "known_failures_empty": not entries,
+           "records_within_limits": not [k for k in hard if k.startswith(("record:", "budget:"))],
+           "current_hard_findings": {"count": len(hard), "examples": hard[:10]},
+           "current_source_clean": not now.get("dirty")}
+    tiers = {t: tier_problems(logs.get(t), t, now, digests, items, policy) for t in ("fast", "full")}
+    out["tier_logs"] = {t: (p[:5] if p else True) for t, p in tiers.items()}
+    out["checks_green"] = all(not p for p in tiers.values())
+    out["budgets"] = {t: ("unknown: no current %s log" % t if tiers[t] else
+                          logs[t].record.get("wall_seconds", float("inf")) <= budget.get("%s_seconds" % t, 0))
+                      for t in ("fast", "full")}
+    obligations = [i for i in testsrun.items_for("long", items) if i.get("obligation", True) is not False]
+    long_ok = {}
+    full = logs["full"].record if not tiers["full"] else None
+    for item in obligations:
+        problems = long_problems(logs.get("long"), item, now, digests, full, items, policy)
+        long_ok[item["id"]] = problems[:5] if problems else True
+    out["long_obligations"] = long_ok
+    out["clean"] = all(out[k] is True for k in ("size_baseline_empty", "known_failures_empty",
+                                                 "records_within_limits", "current_source_clean", "checks_green")) \
+        and not hard and all(v is True for v in out["budgets"].values()) and all(v is True for v in long_ok.values())
+    return out
+
+
+def main(argv):
+    p = argparse.ArgumentParser(prog="scripts/health")
+    p.add_argument("--json", action="store_true")
+    p.add_argument("--logs", default=common.log_dir())
+    args = p.parse_args(argv)
+    entries = knownfail.load()
+    baseline = sizes.load_baseline()
+    figures = {"generated": common.utc_now(), "head": common.git("rev-parse", "HEAD").strip()}
+    measured = sizes.scan_source(sources.Source("tree"))
+    figures.update(size_figures(measured))
+    figures["known_failures"] = len(entries)
+    life = lifecycle.load(sources.Source("tree"))
+    figures["known_failure_problems"] = knownfail.validate(entries, unknown_allowed=lifecycle.unknown_allowed(life))
+    figures["lifecycle"] = {"milestone": life.get("milestone", {}).get("name"),
+                            "clean_checkpoint": lifecycle.clean_checkpoint(life),
+                            "baseline_initialized": bool(lifecycle.checkpoint(life))}
+    figures["size_baseline_entries"] = len(baseline)
+    figures["records_over_limit"] = sorted(k for k in baseline if k.startswith(("record:", "budget:")))
+    figures["dependency_count"] = dependency_count()
+    logs = latest_logs(args.logs)
+    figures.update(from_logs(logs))
+    figures["review_path_units"] = merge_reviews()
+    policy = gatepolicy.read(sources.Source(figures["head"]))
+    figures["clean_codebase"] = clean_status(measured, entries, baseline, load_bundles(logs),
+                                             checkrun.source_state(), checkrun.config_digests(), testsrun.load_items(),
+                                             life.get("budget", {}), policy)
+    if args.json:
+        print(json.dumps(figures, indent=2, sort_keys=True))
+        return 0
+    for key in sorted(figures):
+        print("%-28s %s" % (key, json.dumps(figures[key], sort_keys=True)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

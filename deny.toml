@@ -1,0 +1,118 @@
+# cargo-deny policy (process 7). Reviewed check machinery. Run by scripts/check --full
+# for every Rust workspace in gates/dependencies.toml, over the whole crate graph.
+# Every exception names its reason and "expires YYYY-MM-DD"; scripts/check fails on a
+# missing or past expiry.
+
+[graph]
+all-features = false
+
+[advisories]
+# scripts/check sets this to <repo>/target/advisory-dbs and fails when the fetch fails
+# or the database is older than 7 days. Unset, cargo-deny refuses the configuration.
+db-path = "$SIGRELAY_ADVISORY_DB_DIR"
+db-urls = ["https://github.com/rustsec/advisory-db"]
+yanked = "deny"
+unmaintained = "all"
+unsound = "all"
+ignore = []
+
+[licenses]
+confidence-threshold = 0.93
+# Only licenses present in the active graphs; adding one is a reviewed decision.
+allow = [
+  "Apache-2.0",
+  "BSD-3-Clause",
+  "MIT",
+  "Unicode-3.0",
+]
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+allow-wildcard-paths = true
+highlight = "all"
+
+# Existing duplicates in the core workspace (RustCrypto 0.10 -> 0.11 transition:
+# sha2 =0.10.9 is a direct dependency while ml-dsa, hpke and x-wing use the 0.11 line).
+# Resolve in the monthly dependency update.
+[[bans.skip]]
+crate = "block-buffer@0.10.4"
+reason = "RustCrypto digest 0.10/0.11 split in the core workspace; expires 2027-01-08"
+
+[[bans.skip]]
+crate = "cpufeatures@0.2.17"
+reason = "RustCrypto digest 0.10/0.11 split in the core workspace; expires 2027-01-08"
+
+[[bans.skip]]
+crate = "crypto-common@0.1.7"
+reason = "RustCrypto digest 0.10/0.11 split in the core workspace; expires 2027-01-08"
+
+[[bans.skip]]
+crate = "digest@0.10.7"
+reason = "RustCrypto digest 0.10/0.11 split in the core workspace; expires 2027-01-08"
+
+[[bans.skip]]
+crate = "sha2@0.10.9"
+reason = "RustCrypto digest 0.10/0.11 split in the core workspace; expires 2027-01-08"
+
+[[bans.skip]]
+crate = "sha3@0.11.0"
+reason = "RustCrypto digest 0.10/0.11 split in the core workspace; expires 2027-01-08"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
+
+# U4b TLS provider: manager ACCEPTED in charter-u4b-r2 (2026-11-11). Narrow package/version
+# allowances; core's global licence allowlist is unchanged. Source archives are
+# bound by Cargo.lock. SHA-384 below binds each extra licence's exact text.
+
+# ring 0.17.14 LICENSE-other-bits SHA-384 2956baaa56021a94269a99181f737a2930661e68018648284511b5f864cdfec382abf3d4cf388154de2e2ab67b6a85bb
+# license-exception ring@=0.17.14 U4b rustls TLS provider/certificate verification; manager ACCEPTED charter-u4b-r2; expires 2027-02-28; SHA-384 2956baaa56021a94269a99181f737a2930661e68018648284511b5f864cdfec382abf3d4cf388154de2e2ab67b6a85bb
+[[licenses.exceptions]]
+name = "ring"
+version = "=0.17.14"
+allow = ["ISC"]
+
+# rustls-webpki 0.103.16 LICENSE SHA-384 f44b61da7ba41df0f8be1b5e9f3aff80217b12b171796f7b28b69727fc33cc58ec86d4d2af4a1a31699002825ca0b871
+# license-exception rustls-webpki@=0.103.16 U4b rustls TLS provider/certificate verification; manager ACCEPTED charter-u4b-r2; expires 2027-02-28; SHA-384 f44b61da7ba41df0f8be1b5e9f3aff80217b12b171796f7b28b69727fc33cc58ec86d4d2af4a1a31699002825ca0b871
+[[licenses.exceptions]]
+name = "rustls-webpki"
+version = "=0.103.16"
+allow = ["ISC"]
+
+# untrusted 0.9.0 LICENSE.txt SHA-384 00372fbab6cadf5417a816f7457ec40192da40a3375b88d177ae11dc3e255dcb5656e364920abf20622312bb59e08cde
+# license-exception untrusted@=0.9.0 U4b rustls TLS provider/certificate verification; manager ACCEPTED charter-u4b-r2; expires 2027-02-28; SHA-384 00372fbab6cadf5417a816f7457ec40192da40a3375b88d177ae11dc3e255dcb5656e364920abf20622312bb59e08cde
+[[licenses.exceptions]]
+name = "untrusted"
+version = "=0.9.0"
+allow = ["ISC"]
+
+[[bans.skip]]
+crate = "getrandom@0.2.17"
+reason = "ring 0.17.14 uses getrandom 0.2 while core uses 0.4; expires 2027-02-28"
+
+# Reviewed licence text SHA-256 ring-0.17.14-LICENSE-other-bits f025ccfb7dfb6bdfedc75ca0f67acc69e6fb4998143d834f7c2f38a29989680f
+
+# Reviewed licence text SHA-256 rustls-webpki-0.103.16-LICENSE 5b698ca13897be3afdb7174256fa1574f8c6892b8bea1a66dd6469d3fe27885a
+
+# Reviewed licence text SHA-256 untrusted-0.9.0-LICENSE.txt 7abd9b6960dcf7d4d0a48606a5b71bfe37d472db68d70637f3a58a56785f1621
+
+# U6: PostgreSQL's Tokio IO and the existing ring TLS provider support distinct
+# Windows/WASI APIs. These target-specific ABI generations cannot be unified.
+[[bans.skip]]
+crate = "windows-sys@0.52.0"
+reason = "Existing ring uses Windows 0.52, PostgreSQL Tokio IO uses 0.61; expires 2027-01-08"
+
+[[bans.skip]]
+crate = "wasi@0.11.1+wasi-snapshot-preview1"
+reason = "Existing getrandom 0.2 uses WASI Preview 1, PostgreSQL mio uses Preview 2; expires 2027-01-08"
+
+[[bans.skip]]
+crate = "syn@2.0.119"
+reason = "Existing zeroize_derive, serde_derive, thiserror-impl, curve25519-dalek-derive and JNI macros use syn 2; PostgreSQL async-trait and WASM macros use syn 3 (build-only parsers); expires 2027-01-08"

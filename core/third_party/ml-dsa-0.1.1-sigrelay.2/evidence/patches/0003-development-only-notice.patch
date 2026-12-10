@@ -1,0 +1,29 @@
+diff --git a/SIGRELAY-DOWNSTREAM.md b/SIGRELAY-DOWNSTREAM.md
+new file mode 100644
+--- /dev/null
++++ b/SIGRELAY-DOWNSTREAM.md
+@@ -0,0 +1,24 @@
++# DEVELOPMENT_ONLY_NOT_DELIVERABLE
++
++This directory is a private, checked-in downstream copy of crates.io
++`ml-dsa 0.1.1`. It exists only so sigRelay can develop and test the Bundle 5
++provider seam without weakening its security requirements.
++
++Current scaffold state:
++
++- the exact crates.io archive is retained and hash-pinned in `../evidence/`;
++- both upstream license files are retained byte-for-byte;
++- the exact two-commit patch from RustCrypto PR 1386 is applied;
++- the package metadata uses version `0.1.1-sigrelay.1` and `publish = false`;
++- sigRelay's zeroization and fallible-signing hardening is **not yet applied**;
++- no sigRelay production dependency points at this source yet;
++- no upstream maintainer has been contacted by this work.
++
++This component has no shipping, release, ordinary-runtime, or delivery
++authority. Before anything containing it can be delivered, the complete source,
++dependency graph, current upstream state, security delta, and maintenance plan
++must be reviewed again under `M8-023-PREDELIVERY-MLDSA-001`, followed by a new
++explicit owner decision.
++
++The retained archive checksum authenticates only the pristine crates.io
++archive. It does not authenticate this modified downstream source tree.

@@ -1,0 +1,6 @@
+# Cargo resolves config-file paths from the parent of the config directory.
+[source.crates-io]
+replace-with = "vendored-sources"
+
+[source.vendored-sources]
+directory = "vendor"

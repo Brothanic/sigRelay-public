@@ -1,0 +1,13 @@
+[package]
+name = "sigrelay-relay-hostclock"
+version = "0.1.0"
+edition = "2021"
+publish = false
+# META042 CLOCK (decision CLOCK-D1): the relay's only unsafe boundary. A suspend-counting monotonic elapsed clock `E`
+# and the host boot identity `β` (accepted design 2.1). Linux and macOS only; every other target fails closed.
+
+[target.'cfg(unix)'.dependencies]
+libc = { version = "=0.2.189", default-features = false }
+
+[lints]
+workspace = true

@@ -1,0 +1,26 @@
+.stfolder/
+.idea/
+
+# Dart / Flutter local package state
+.dart_tool/
+build/
+
+# Node local package state
+node_modules/
+**/node_modules/
+
+# Rust local build output
+target/
+**/target/
+
+
+# Generated stats dashboard outputs
+docs/stats/latest.json
+docs/stats/latest.md
+docs/stats/latest.html
+
+# Python bytecode (gate machinery)
+__pycache__/
+
+# Environment files are never tracked (gates/path-policy.toml rejects every .env* name).
+.env*

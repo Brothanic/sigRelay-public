@@ -1,0 +1,577 @@
+{
+  "schema": "sigrelay-regression-catalogue-v1",
+  "source_commit": "7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+  "frozen_tag": "ref/m8-023-step3-frozen",
+  "frozen_commit": "cdde9ff249035de3daed8828b553f604f548b6c3",
+  "coverage_map": "c02-invariant-mapping.md",
+  "nonclaim": "Catalogue rows do not replace executable tests and contain no newly passing result.",
+  "defects": [
+    {
+      "id": "U7K-INHERITED-FLOCK",
+      "source": [
+        "Hosted Linux CI 43182152767 at c3381b2; deterministic dup-descriptor reproduction on macOS"
+      ],
+      "finding": "Closing an operation's fd leaves flock held while a fork/dup descriptor survives, causing a subsequent independent open to fail busy.",
+      "status": "regression test added",
+      "current_source": "client/native/src/storage/tests.rs::operation_unlocks_even_while_a_duplicate_descriptor_survives"
+    },
+    {
+      "id": "U7A-LOGIN-BUSY",
+      "source": [
+        "Independent review of 7c9f951, finding 1"
+      ],
+      "finding": "Login during a subscription returned BUSY but tore down stream and authentication.",
+      "status": "regression test added",
+      "current_source": "client/native/src/host/tests.rs::busy_login_preserves_the_authenticated_stream_and_queued_events"
+    },
+    {
+      "id": "U7A-STREAM-PORT-ERROR",
+      "source": [
+        "Independent review of 7c9f951, finding 2"
+      ],
+      "finding": "A self-disconnecting port returning Rejected left host authentication and subscription set.",
+      "status": "regression test added",
+      "current_source": "client/native/src/host/tests.rs::every_stream_port_error_clears_host_authority_even_after_self_disconnect"
+    },
+    {
+      "id": "S2-ROLE-DERIVATION",
+      "source": [
+        "ref/m8-023-step3-frozen:native/v2_dev_application_suite/crates/core/src/bundle6b_lifecycle.rs:427\u2013441",
+        "ref/m8-023-step3-frozen:native/v2_dev_application_suite/crates/core/src/bundle6b_invitation_reply.rs:2885\u20132898,3037\u20133047,3141\u20133177",
+        "core/protocol/src/tests.rs::role_derivation_completed_tuple_order_and_equality",
+        "docs/m8-022-minimal-v2-wire-profile.md:76\u201386"
+      ],
+      "finding": "Current early role originates in a workflow witness, not completed authenticated tuple order. No canonical ABI role input can honestly cure this.",
+      "candidate_disposition": "No role input or early-role layout; phase-only invitation; post-reply role from existing normative 80-byte tuple ordering. Required future correction is specified in README; no current-source compatibility or implementation acceptance is claimed.",
+      "authority_consequence": "No new selection algorithm/product choice; explicit source correction must be separately released before parser/facade acceptance.",
+      "source_status_at_retirement": "REQUIRED_FUTURE_SOURCE_CORRECTION; PROSPECTIVE_DEFINITION_REVIEW_PENDING",
+      "status": "accepted finite correction; retained leaf role test; no full facade claim",
+      "current_source": "project/handoffs/m8-023-role-derivation-acceptance-2026-10-09.md"
+    },
+    {
+      "id": "S2-CHALLENGE-TRANSPORT",
+      "source": [
+        "ref/m8-023-step3-frozen:native/v2_dev_application_suite/crates/core/src/bundle6b_receive_established.rs:86\u2013108,645\u2013669,790\u2013833,880\u2013924,946\u20131012",
+        "ref/m8-023-step3-frozen:native/v2_dev_application_suite/crates/core/src/bundle6b_bootstrap_control.rs:2396\u20132406",
+        "project/handoffs/m8-023-bundle7-authority-carrier-rehydration-closure-2026-09-04.md:973\u2013988"
+      ],
+      "finding": "Receipt/header/digests do not contain the exact envelope. The seal Completed ordinary result retains it; the open same-call candidate still exists but Completed omits the envelope.",
+      "candidate_disposition": "Fixed 2130-byte envelope plus three 48-byte commitments; a future serializer moves the exact same-call seal output/authenticated copied candidate into the next authority after binding, with no later caller resupply. The current receipt is not claimed lossless.",
+      "authority_consequence": "Mechanical prospective definition obligation, no current core repair or contractwaiver.",
+      "source_status_at_retirement": "REQUIRED_FUTURE_FACADE/PARSER_OWNERSHIP; PROSPECTIVE_DEFINITION_REVIEW_PENDING",
+      "status": "future same-call transport prerequisite; not discharged by deleting definitions",
+      "current_source": "project/handoffs/m8-023-bundle7-authority-carrier-rehydration-closure-2026-09-04.md"
+    },
+    {
+      "id": "S2-R1",
+      "property": "each manifest row must own its state-slot dictionary; specialized state bounds and branch unions cannot alias another row",
+      "vector": "frozen definition source-expectations.json: 70 state slots / 124 branch identities",
+      "source": "project/handoffs/m8-023-step2-definition-acceptance-2026-10-09.md",
+      "status": "accepted definition repair; static checker retired, not current runtime coverage"
+    },
+    {
+      "id": "S2-R2",
+      "property": "peer-finalization sender/local event identity uses slot25 at local P0 and slot24 at local P1; local-first predecessor joins",
+      "vector": "frozen definition source-expectations.json: 26 family/sender operation slots",
+      "source": "project/handoffs/m8-023-step2-definition-acceptance-2026-10-09.md",
+      "status": "accepted definition repair; static checker retired, not current runtime coverage"
+    },
+    {
+      "id": "N1",
+      "property": "Contribution uses typed nonce core-relative [170,202), never public-key-tail [4358,4390)",
+      "vector": "test-vectors/conformance/contribution_proof_bundle/",
+      "source": "project/handoffs/m8-023-n1-contribution-nonce-clarification-2026-09-13.md",
+      "status": "accepted historical correction; preserve for rebuild; primitive coverage is not full state-machine coverage"
+    },
+    {
+      "id": "MLDSA-INTEGRATION-DIRECT-RAND-CORE",
+      "property": "Cargo feature forwarding does not require a direct rand_core dependency edge on ML-DSA in the lockfile",
+      "vector": "historical integrated verifier transformed_base_source correction FALSE_DIRECT_RAND_CORE_PREMISE",
+      "source": "test-vectors/conformance/ed25519_parity/ML_DSA_INTEGRATED_CONSUMER_EVIDENCE.md",
+      "status": "accepted historical verifier correction; checker retired, not passing"
+    },
+    {
+      "id": "MLDSA-INTEGRATION-FORWARDING",
+      "property": "partial signature/rand_core checks must cover exact common and signature resolved forwarding, not just a Boolean partial premise",
+      "vector": "historical integrated verifier transformed_base_source correction EXACT_FORWARDING_PREMISE",
+      "source": "test-vectors/conformance/ed25519_parity/ML_DSA_INTEGRATED_CONSUMER_EVIDENCE.md",
+      "status": "accepted historical verifier correction; checker retired, not passing"
+    }
+  ],
+  "retired_source_mutations": [
+    {
+      "source": "native/v2_dev_application_suite/conformance/ed25519_parity/provenance.py",
+      "function": "bundle5_security_negative_fixtures",
+      "property": "source/API/metadata mutant rejection",
+      "cases": [
+        "generic-signing-api",
+        "nonempty-randomized-context",
+        "duplicate-randomized-api",
+        "public-module",
+        "qualified-public-use",
+        "public-type-alias",
+        "public-secret-wrapper",
+        "derive-clone",
+        "derive-copy",
+        "impl-debug",
+        "impl-display",
+        "impl-equality",
+        "impl-serialize",
+        "impl-deref",
+        "impl-borrow",
+        "impl-as-ref",
+        "raw-secret-accessor",
+        "secret-serialization-method",
+        "test-helper-cfg-removed",
+        "deterministic-signing-api",
+        "prehash-signing-api",
+        "raw-signing-api",
+        "qualified-generic-signing-api",
+        "commented-cfg-production-signing",
+        "literal-cfg-production-signing",
+        "generic-secret-raw-accessor",
+        "cross-module-xwing-seed-export",
+        "lib-body-only-xwing-seed-export"
+      ],
+      "status": "exact-source custody check, retired (not reported as passing)",
+      "successor": "c02-invariant-mapping.md#complete-retirement-inventory"
+    },
+    {
+      "source": "native/v2_dev_application_suite/conformance/ed25519_parity/provenance.py",
+      "function": "bundle6a_security_negative_fixtures",
+      "property": "source/API/metadata mutant rejection",
+      "cases": [
+        "public-state-module",
+        "public-state-struct",
+        "growable-secret-vec",
+        "state-clone",
+        "raw-seed-getter",
+        "generation-two",
+        "public-parse",
+        "extra-provider-site",
+        "external-state-helper-use",
+        "production-key-generation",
+        "qualified-absolute-debug-trait",
+        "qualified-core-clone-trait",
+        "free-raw-secret-copy",
+        "production-state-constructor",
+        "production-state-lookup",
+        "production-state-mutator",
+        "xwing-alternate-identifier-extra-call",
+        "xwing-constant-wrong-seed",
+        "xwing-helper-alternate-seed",
+        "ed25519-alternate-identifier-extra-call",
+        "ed25519-constant-wrong-seed",
+        "ed25519-swapped-ml-dsa-seed",
+        "ml-dsa-alternate-identifier-extra-copy",
+        "ml-dsa-constant-wrong-seed",
+        "ml-dsa-swapped-ed25519-seed",
+        "hybrid-helper-swapped-seed-order",
+        "cross-module-xwing-alternate-call",
+        "cross-module-ed25519-alternate-call",
+        "cross-module-ml-dsa-alternate-call",
+        "cross-module-hybrid-state-helper-call",
+        "unsafe-free-raw-secret-copy",
+        "unsafe-qualified-randomness",
+        "const-state-constructor",
+        "async-state-mutator",
+        "forbidden-type-alias",
+        "type-alias-qualified-debug",
+        "forbidden-trait-item",
+        "forbidden-union-item",
+        "forbidden-static-item",
+        "forbidden-macro-item",
+        "xwing-codec-constant-seed",
+        "hybrid-codec-ed-slice-swapped",
+        "hybrid-codec-ml-slice-swapped",
+        "hybrid-codec-helper-argument-swap",
+        "xwing-receiver-use-alias",
+        "xwing-fully-qualified-ufcs",
+        "ed25519-receiver-use-alias",
+        "ed25519-fully-qualified-receiver",
+        "ml-dsa-receiver-use-alias",
+        "ml-dsa-fully-qualified-receiver"
+      ],
+      "status": "exact-source custody check, retired (not reported as passing)",
+      "successor": "c02-invariant-mapping.md#complete-retirement-inventory"
+    },
+    {
+      "source": "native/v2_dev_application_suite/conformance/ed25519_parity/ml_dsa_integrated_consumer_verify.py",
+      "function": "run_negative_fixtures",
+      "property": "source/API/metadata mutant rejection",
+      "cases": [
+        "downstream-extra-file",
+        "workspace-exclusion-missing",
+        "source-only-manifest",
+        "manifest-rand-core-missing",
+        "manifest-default-enabled",
+        "manifest-wrong-path",
+        "lock-registry-copy",
+        "resolved-duplicate",
+        "resolved-git-copy",
+        "other-consumer",
+        "consumer-rename",
+        "consumer-target",
+        "consumer-dev",
+        "consumer-build",
+        "consumer-optional",
+        "resolved-ml-rand-core-missing",
+        "resolved-ml-getrandom",
+        "common-rand-core-missing",
+        "common-wrong-version",
+        "common-wrong-identity",
+        "common-edge-wrong-id",
+        "signature-rand-core-missing",
+        "verifier-executable",
+        "transformed-base-hash",
+        "base-ambient-defense",
+        "base-config-defense",
+        "base-patch-replace-defense",
+        "base-unused-workspace-alias-defense"
+      ],
+      "status": "exact-source custody check, retired (not reported as passing)",
+      "successor": "c02-invariant-mapping.md#complete-retirement-inventory"
+    }
+  ],
+  "retired_materializer_mutations": {
+    "source": "scripts/check_m8_022_v5_materializer_source.py",
+    "function": "mutation_checks",
+    "cases": 33,
+    "properties": [
+      "file counts",
+      "activation",
+      "nofollow files and directories",
+      "root and nested identity",
+      "symlink and special-file rejection",
+      "extra directories",
+      "exclusive creation",
+      "unqualified/non-runtime semantics",
+      "path and content digest framing",
+      "activation before work",
+      "embedded contract identity",
+      "897+72 closure",
+      "generator boundary",
+      "exact CLI",
+      "failed-first-execution truth"
+    ],
+    "status": "exact-source custody check, retired (not reported as passing)"
+  },
+  "frozen_fixture_families": [
+    "bundle3 initial/possession/readiness/finalization",
+    "bundle4 structural/sealed-invitation/bootstrap-reply/bootstrap-control/established-epoch",
+    "bootstrap transcript/invitation proof/reply payload/responder projection/HPKE context",
+    "contribution proof/confirmation/PinAck terminal"
+  ],
+  "unknown_root_cause_failures": [
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::genuine_completed_origin_swap_rs1_cf0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: GNAC fixed public predicate; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::genuine_cross_role_original_id0_rs1_cf0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: GNZ fixed public predicate; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::genuine_donor_original_contribution_nonce0_rs1_cf0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: GNV fixed public predicate; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::genuine_donor_original_contribution_nonce1_rs1_cf0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: GNW fixed public predicate; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::genuine_donor_original_contribution_nonce2_rs1_cf0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: GNY fixed public predicate; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::genuine_donor_original_contribution_nonce3_rs1_cf0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: GNAA fixed public predicate; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::genuine_donor_original_contribution_rs1_cf0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: GDN fixed public predicate; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::genuine_donor_original_contribution_slot1_rs1_cf0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: GDS fixed public predicate; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::genuine_donor_original_contribution_slot2_rs1_cf0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: GDT fixed public predicate; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::genuine_donor_original_contribution_slot3_rs1_cf0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: GDU fixed public predicate; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::genuine_donor_wrong_result42_original_contribution_id0_rs1_cf0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: GNX fixed public predicate; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::genuine_donor_wrong_result_nonce43_rs1_cf0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: GNAB fixed public predicate; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::inherited_outer_value_witness",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: IOV_NONPASS; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::r1_actual_source_donor_preflight",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: assertion `left == right` failed; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::r1_c3_callback_p0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: assertion `left == right` failed; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::r1_c3_entropy_p0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: assertion `left == right` failed; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::r1_c3_hpke_open_p0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: assertion `left == right` failed; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::r1_c3_hpke_seal_p0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: assertion `left == right` failed; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::r1_c3_sign_provider_p0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: assertion `left == right` failed; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::r1_generated_collision_p0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: assertion `left == right` failed; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::r1_positive_p0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: assertion `left == right` failed; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::r1_role_source_p0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: assertion `left == right` failed; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::r1_wrong_origin_p0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: assertion `left == right` failed; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::receive_manifest_intervals_bind_to_owned_opposite_heads_in_both_directions",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: open-side candidate contradiction is classified only after C7 verification; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::remaining_owned_field_value_witness",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: ROV_NONPASS; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::source_census_has_exact_private_entrypoints_and_no_raw_progress_or_plaintext_surface",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: forbidden progress surface: #[derive(; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_bootstrap_control::tests::stored_contribution_value_witness",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: SCV_NONPASS; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_invitation_reply::tests::r1_reply_entropy_p0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: assertion `left == right` failed; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_invitation_reply::tests::r1_reply_keygen_p0",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: assertion `left == right` failed; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_invitation_reply::tests::scripted_four_operation_roundtrip_commits_each_state_transition_atomically",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: assertion failed: matches!(&opposite.authority, ResponderReplySealCompletion::AtP0(_)); removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    },
+    {
+      "test": "sigrelay_v2dev_application_suite_core::bundle6b_receive_established::tests::m8_023_b6b7_recursive_provenance_mutation_no_consumer_and_protected_path_gate",
+      "reason": "frozen v2_dev state machine; fails since de2a192, first panic: assertion `left == right` failed: current reviewed production inventory: native/v2_dev_application_suite/crates/core/src/bundle6b_invitation_reply.rs; removed in cleanup step 5",
+      "impact": "unknown",
+      "expires": "2026-12-08",
+      "property": "unknown-root-cause frozen state-machine regression",
+      "vector": "test identifier at frozen tag; retained fixtures under test-vectors/",
+      "source": "gates/known-failures.toml at 7ae6158bc1e6d27b92b92e56d3df50842c3059a1",
+      "status": "unresolved; removal is not a fix; rebuild regression required"
+    }
+  ]
+}

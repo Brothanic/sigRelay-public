@@ -1,0 +1,25 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 157170a6d498b7e79af898474c31539f8c3c9b23..f50748ad82236cb0f59769e136d896e9750a2de9 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -76,6 +76,7 @@ zeroize = [
+     "dep:zeroize",
+     "hybrid-array/zeroize",
+     "module-lattice/zeroize",
++    "shake/zeroize",
+ ]
+ 
+ [lib]
+diff --git a/Cargo.toml.orig b/Cargo.toml.orig
+index 17920757f446377bf83b18b5f1b9fc1ab97cd7f5..359530c5d4966034970f02819ac5db76e33f4490 100644
+--- a/Cargo.toml.orig
++++ b/Cargo.toml.orig
+@@ -31,7 +31,7 @@ alloc = ["hybrid-array/alloc", "module-lattice/alloc", "pkcs8?/alloc", "signatur
+ getrandom = ["common/getrandom", "rand_core"]
+ pkcs8 = ["dep:const-oid", "dep:pkcs8"]
+ rand_core = ["common/rand_core", "signature/rand_core"]
+-zeroize = ["dep:zeroize", "hybrid-array/zeroize", "module-lattice/zeroize"]
++zeroize = ["dep:zeroize", "hybrid-array/zeroize", "module-lattice/zeroize", "shake/zeroize"]
+ 
+ [dependencies]
+ common = { package = "crypto-common", version = "0.2", default-features = false }

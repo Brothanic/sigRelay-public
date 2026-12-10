@@ -1,0 +1,6 @@
+# Rust toolchain pin (process 7). Reviewed check machinery; scripts/check fails when
+# rustc differs. Update in its own unit with a full check.
+[toolchain]
+channel = "1.95.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

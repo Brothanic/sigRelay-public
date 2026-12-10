@@ -1,0 +1,161 @@
+{
+  "development_only_not_deliverable": true,
+  "files": [
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "README.md",
+      "sha256": "f227ba4baab1db982693db8419bb362bf3bfe9b93de6d2dc1ec728c91018c51e",
+      "sha384": "2fddef39ee31f7a20c1f611a6a48ad5e528447eb1e35711e37d04cefcee5796499552891ffbc9b144f1ec09394b746e1",
+      "size": 3961
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/BASELINE.json",
+      "sha256": "931ecb1586d797d19eb12f7ccbc6892b16f1a2e39c54900e664b687fe2cacc36",
+      "sha384": "e5b4a0282aac869590950bbc7b11498fde0cf9cc06df6dbd426794ee12af5e0de9d82cd48e5d1dbf3429949f80174689",
+      "size": 13726
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/CONSUMER_LIFECYCLE.json",
+      "sha256": "f77bb0062749e249058dab1d8782b9e8d85c9eeb9b901f9eb5f6b174988d33b2",
+      "sha384": "59c3153f4b51e67d608d11b839449757772974663decfddcba979dd64f46b4d163fa7096e3ae588ac4eb24fb04158fa4",
+      "size": 2179
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/PATCHED_TREE.json",
+      "sha256": "caf4e93003d85a7e1702fe257a149a72f6db5d61c3aff6509bbfbe5dda8f7085",
+      "sha384": "10a0b6c337ff13cbf554a16de6ae45109318efbc8547e65eff42c0a5fa4600e5695a7538761d10b9fb6a1dcec656423f",
+      "size": 13938
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/PATCH_SERIES.json",
+      "sha256": "c0d570edbedcd2e9f2629c534763cc186853446c088f09e061259fab64b43b2d",
+      "sha384": "244eb02ccf9d541f2fe7c88c58a98261eaf7b843743e9f1ae877443832c7f19540a0ed4197430c083a80fcdb9ac50f6d",
+      "size": 5800
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/SCAFFOLD_TREE.json",
+      "sha256": "e26f4e68f5e83f41d87178c63388f3e60fdd8ba065188ae066fa396b5862d3df",
+      "sha384": "c74bc268e36643d3c15c4c11d0f7865c0b89e45a7bd730e8f6a42ce640b337b06a1f10e723c2f8644e13078ef522b803",
+      "size": 12973
+    },
+    {
+      "binary": true,
+      "git_mode": "100644",
+      "path": "evidence/ml-dsa-0.1.1.crate",
+      "sha256": "add6b9d92e496f16f4526d68ff29da1483aba4b119baeab8bed3b9e3544a6f3d",
+      "sha384": "eb5b9e93e108ba174846fcd9f4686444ed94406ba05648dee3f0314739c523ef57d7dddd1003eccaad70c3e07dbe0e21",
+      "size": 54905
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/patches/0002-downstream-package-metadata.patch",
+      "sha256": "bff8691882a57eb838ff3a3f5bf37e3e749b13eeb243118d176523781368f196",
+      "sha384": "04a1a48c392ed02d4eddabdc59d755f4b964a151a168e7fb28d7e06aa4ede83a13d243215f0624acbcfee01c2222bc0c",
+      "size": 250
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/patches/0003-development-only-notice.patch",
+      "sha256": "9f82981228fc8658bced8d9d4f7e2d26cb6169b18ffd63c7c3717e69b9438224",
+      "sha384": "c8c9e5a9173dcf0463a902f3b6abffefd025ee65c3c17e9fa849dc0554f30267a645c8821b8e9cbac3f588aa38f64f1b",
+      "size": 1392
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/patches/0004-direct-shake-zeroize-feature.patch",
+      "sha256": "2802ff0f35c618dbe027bde42ed9879da7183b7f89678b8b6582977d3f5e23dc",
+      "sha384": "96d0c9a947f13cb0aa3f18a8a43f3735f9758b6cb4702a4c2f02445895a46ef087b3f55c8b84c2656965cea24889d539",
+      "size": 1013
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/patches/0005-sigrelay-secret-lifetime-and-fallible-signing.patch",
+      "sha256": "c423af01dfc1889a60afe2667fdfbab3541c25cad0ff0ebfbe295b71e152ddb8",
+      "sha384": "dfcc6f7de595846a51e659eb50e74a14ed76857898156120090450a3f67e0db823126f27795d566f2def56053335c94d",
+      "size": 27195
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/patches/0006-hardening-status-notice.patch",
+      "sha256": "bde29dcd2133bbe9120de73b6893ffc8dda3c261c51f2d834f1fc87c1119a1e7",
+      "sha384": "889d28329662bfe2fd1ae11ba28ea011f020666e204309b442ec00d61f3849c7c53f504fa4f061fa387c1ac0bf2fa92f",
+      "size": 2126
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/patches/0007-keygen-partial-rng-raii.patch",
+      "sha256": "4300cab6f948175d1d21828a51e366635743574be91061d3c1770cb4b59031b6",
+      "sha384": "d150a98edefceeb579fe1eb5c9fcabbed7075145a811048f61fe45a83c29d2a7c3496198639c1a3b3dc9f4a3d3bbb0b8",
+      "size": 3032
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/patches/0008-locked-downstream-resolution.patch",
+      "sha256": "e9137c6dd657e9e8d6a1e9208bc49df9c9b55732dab4ce6aecbdf58b0475d6fc",
+      "sha384": "793ab987845441a43b6daead447b412cf86600185e134ad6ac3c858969d53835b07063c09a590985b66de5b36b493bcb",
+      "size": 1153
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/patches/0009-terminal-nonce-bound-and-opaque-exhaustion.patch",
+      "sha256": "4f3e0bbcf63dcce3bf5b390ce8e92de1ed1622847a49c3bae8c8838b17e0c541",
+      "sha384": "130e636d8b1e85aa5f252e537c8c122be69a3aed919cbb0a0bbd81fb28678c6931392d891380a8ad393f3cef18da7026",
+      "size": 6168
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/patches/0010-consumer-aware-lifecycle-successor.patch",
+      "sha256": "7fa7691199f6dc4e8b7cf3bf9bdb7bc38bd7a9154a403aaf12cccc8f21f86d1e",
+      "sha384": "d9c0a9a0013c3758b897660de991c4834b104d4aecf386a5c5b156b6f1f6265660c594cdea9124a72c0625f4fe9ea831",
+      "size": 2788
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/record.py",
+      "sha256": "600560417737df5e4574603d402b2e20fc3453b0050c32abf6118b02825864e5",
+      "sha384": "f67de0ad75bbfa44ec44022e5c036b04f1be66234a4e46739b28feb946a12bffa83b1389276b63d412f747aae79b6c5e",
+      "size": 3595
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/upstream-pr-1386.patch",
+      "sha256": "6fb0a69187b1e1a1d2dfb23a06471906f56f8ad01f84810e78f69ea46d6201a5",
+      "sha384": "6eafe16775b0a3ff242cd8ab409609ab0de9f81f1a186a9e36b77adf67c92cab530ad7c3dd93c581d06547855e72364f",
+      "size": 3486
+    },
+    {
+      "binary": false,
+      "git_mode": "100644",
+      "path": "evidence/verify.py",
+      "sha256": "d1cdf4f351577d876351d3537fd8d727e9af05096091c387459d8bebd87e41ca",
+      "sha384": "f1345df1db1a12d201f04d17674deeca12833f3bd02b9fbecf923606037e996f547649e4e0a20d77d80a00558f053676",
+      "size": 62008
+    }
+  ],
+  "phase": "consumer_aware_lifecycle_successor",
+  "schema": 1,
+  "self_git_mode": "100644",
+  "self_payload_sha384": "e31cb6ceaa72a345ae5b8994b72553a727e2d1b024fae3b3fc6fccfe3fcca038b532aedc2f0f33eef94b55b773194d04"
+}

@@ -1,0 +1,17 @@
+[package]
+name = "sigrelay-wire"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[features]
+default = ["v2-dev-2"]
+v2-dev-2 = []
+v2-dev-2-proto = []
+# Opt in only through dev-dependencies; contains public conformance data, no code.
+test-fixtures = []
+
+[dependencies]
+
+[lints]
+workspace = true

@@ -1,0 +1,9 @@
+/core/third_party/ml-dsa-0.1.1-sigrelay.2/** text eol=lf
+/core/third_party/ml-dsa-0.1.1-sigrelay.2/evidence/*.crate binary
+/core/third_party/ml-dsa-0.1.1-sigrelay.2/evidence/*.patch -whitespace
+/core/third_party/ml-dsa-0.1.1-sigrelay.2/evidence/patches/*.patch -whitespace
+/core/third_party/ml-dsa-0.1.1-sigrelay.2/evidence/upstream-pr-1386.patch whitespace=-blank-at-eol
+# Exclude auto-loaded Android Cargo settings from portable probe archives.
+/.cargo/ export-ignore
+/app/flutter/android/gradle/verification-metadata.xml text eol=lf
+/.gitleaks.toml text eol=lf

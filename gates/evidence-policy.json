@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "fast": [
+    ["secrets:tree", "secrets:tree"],
+    ["secrets:staged", "secrets:staged"],
+    ["path-policy", "path-policy"],
+    ["path-policy:staged", "path-policy:staged"],
+    ["publication-scrub", "publication-scrub"],
+    ["sizes", "sizes"],
+    ["known-failures", "known-failures"],
+    ["deps-coverage", "deps:coverage"],
+    ["deps-preflight", "deps:preflight"],
+    ["pure-dependencies", "deps:pure-crates"],
+    ["toolchain", "rust:toolchain"],
+    ["flutter-toolchain", "flutter:toolchain"],
+    ["flutter-app-isolation", "flutter:release-isolation"],
+    ["go-toolchain", "go:toolchain"],
+    ["ci-pins", "ci:toolchain-pins"],
+    ["android-abi-owner", "android:abi-owner"],
+    ["fmt", "rust:fmt"],
+    ["tests", "tests:fast"]
+  ],
+  "full_extra": [
+    ["drift", "deps:lockfile-drift"],
+    ["clippy", "rust:clippy"],
+    ["cargo-deny", "deps:cargo-deny"],
+    ["osv", "deps:osv"]
+  ],
+  "long": [
+    ["toolchain", "rust:toolchain"],
+    ["known-failures", "known-failures"],
+    ["tests", "tests:long"]
+  ],
+  "required": {
+    "machinery": {
+      "start": "scripts/tests",
+      "tiers": ["fast", "full"],
+      "identities": [
+        "machinery::test_codec_vectors.CodecVectors.test_codec_vectors_match_the_separate_generator",
+        "machinery::test_codec_vectors.CodecVectors.test_context_vectors_match_the_separate_generator",
+        "machinery::test_codec_vectors.CodecVectors.test_store_v1_empty_fixture_matches_separate_generator",
+        "machinery::test_codec_vectors.CodecVectors.test_store_pending_vectors_match_the_independent_generator",
+        "machinery::test_codec_vectors.CodecVectors.test_store_log_vectors_match_the_independent_generator",
+        "machinery::test_codec_vectors.CodecVectors.test_store_trie_vectors_match_the_independent_generator",
+        "machinery::test_codec_vectors.CodecVectors.test_store_root_vectors_match_the_independent_generator",
+        "machinery::test_codec_vectors.CodecVectors.test_every_tracked_check_mode_generator_is_run_by_a_gate_test",
+        "machinery::test_profile_vectors.ProfileVectors.test_public_tuple_vectors_match_spec_generator",
+        "machinery::test_protected_vectors.ProtectedVectors.test_frozen_envelopes_and_manifest",
+        "machinery::test_v2_vectors.V2DevVectors.test_kdf_vectors_match_the_independent_generator",
+        "machinery::test_v2_vectors.V2DevVectors.test_manifest_rule_citations_and_catalogue_mapping_check",
+        "machinery::test_v2_vectors.V2DevVectors.test_hpke_aad_vectors_match_the_independent_generator"
+      ]
+    },
+    "network-build-boundaries": {
+      "start": "scripts/network_checks",
+      "tiers": ["full"],
+      "identities": ["network-build-boundaries::test_network.NetworkBuilds.test_independent_fixture"]
+    }
+  }
+}

@@ -1,0 +1,36 @@
+diff --git a/SIGRELAY-DOWNSTREAM.md b/SIGRELAY-DOWNSTREAM.md
+index 515190e4c1928c22666b3315543ad4963ff72174..cb47433343fa6cd6fd6c3bf1c0a735638cd7f215 100644
+--- a/SIGRELAY-DOWNSTREAM.md
++++ b/SIGRELAY-DOWNSTREAM.md
+@@ -4,16 +4,29 @@ This directory is a private, checked-in downstream copy of crates.io
+ `ml-dsa 0.1.1`. It exists only so sigRelay can develop and test the Bundle 5
+ provider seam without weakening its security requirements.
+ 
+-Current scaffold state:
++Current downstream hardening state:
+ 
+ - the exact crates.io archive is retained and hash-pinned in `../evidence/`;
+ - both upstream license files are retained byte-for-byte;
+ - the exact two-commit patch from RustCrypto PR 1386 is applied;
+ - the package metadata uses version `0.1.1-sigrelay.1` and `publish = false`;
+-- sigRelay's zeroization and fallible-signing hardening is **not yet applied**;
++- sigRelay's reviewed source-level zeroization and fallible randomized-signing
++  hardening is applied and recorded as an ordered downstream patch;
+ - no sigRelay production dependency points at this source yet;
+ - no upstream maintainer has been contacted by this work.
+ 
++The source patch covers the identified Rust-owned key-derivation and
++randomized-signing temporaries on normal return, rejection, ordinary error,
++partial RNG failure, and unwind when the `zeroize` feature is active. That
++feature directly enables `shake/zeroize`. Randomized signing uses a fallible
++core and maps attempt exhaustion to opaque `signature::Error`.
++
++This is a source-level lifetime claim only. It does not prove erasure of
++compiler-generated moves, registers, spill slots, allocator copies, abort
++paths, crash dumps, swap, hibernation, or hardware remnants. It also does not
++establish constant-time execution, independent audit, FIPS certification,
++production suitability, natural exhaustion reachability, or delivery safety.
++
+ This component has no shipping, release, ordinary-runtime, or delivery
+ authority. Before anything containing it can be delivered, the complete source,
+ dependency graph, current upstream state, security delta, and maintenance plan

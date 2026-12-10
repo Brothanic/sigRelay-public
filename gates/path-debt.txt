@@ -1,0 +1,4 @@
+# Cleanup debt (process 2.2, 11.2 step 5): tracked files that break gates/path-policy.toml.
+# Exact paths: a folder line ending in '/', then its file names indented by two spaces.
+# The list may only shrink; scripts/check fails when a listed file no longer exists.
+# Empty after C07.

@@ -1,0 +1,13 @@
+# M8-023 — combined challenge-receipt value design accepted
+
+2026-10-08. Independent design/security review accepts one minimum combined test-only witness. No implementation or execution yet; all544 value comparisons remain OPEN. The [source partition](m8-023-challenge-receipt-source-acceptance-2026-10-08.md) and576 accepted control positions remain unchanged.
+
+Eight genuine target/donor chains reuse CF0–CF9 and stop after C0/C1. Four vectors/two origins give16 cells:32 cases at C0 and36 at C1,544 total. The authoritative table distinguishes actual corresponding-donor receipt/source/mirror substitutions, genuine other-origin flag, omissions and explicitly structural root/header bit changes. Fixed-format corruptions are not mislabeled valid alternate donors. Direct source-rejection cases are excluded.
+
+Actual challenge draws and expiry differ by a fixed recipe; diversity is measured, not assumed. Invalid construction is Incomplete; equal donor operands or mixed hashes are full Nonpass without retry. Original live S/P/C/F captures and retained joins give352 full48 equalities. A C1 older-mirror edit correctly changes both the recursive C0 predecessor and C1 collision factor; all other raw operands and original stored S1 stay fixed.
+
+Source-predicted224 facades and592 scoped construction/drop windows are not measured totals. The544 pure windows require six zero channels; drop windows separately report actual cleanup_zero. Setup internal resets exclude whole-setup/provider totals. Proposed public grammar is553 records/9405 fields/137319 LF bytes, with complete Nonpass and separate zero-progress Incomplete semantics. Exact child-only panic filtering, parent join and original hook restoration remain required. No private values cross the join; normal drop is not physical erasure or peak-memory proof.
+
+Implement only two additive B/E test-module regions, preserving all old bytes/helpers/selectors. One finished independent source/privacy/control review must check complete production-compatible encoders,544 mappings, actual donor routing, original stored-seal joins, work/drop capture and every failure output. Installation, compile, final runner binding and one actual invocation remain later gates. No production repair, generic replay framework or consuming-negative test ladder is selected.
+
+Private manager evidence includes designsealba3dadb9, independentreviewsealc44fd6c6, the private manager receipt. Design selected17:07UTC, reviewclosed17:19 (~12min versus20 forecast), checkpointadditional. The75min design-through-actual forecast and preceding20min receipt assessment/77min control package remain recorded. Whole G4/G5/Slice1 and later platform/ABI/storage/runtime/shipping gates remain incomplete.

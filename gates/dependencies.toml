@@ -1,0 +1,31 @@
+# Dependency scope (process 7). Read by scripts/check. Reviewed check machinery.
+# Every tracked lockfile must be listed here as active or fall under an inactive
+# prefix with a reason; an unclassified lockfile fails the fast tier.
+# Active lockfiles: osv-scanner (full), frozen-resolution drift check (full), cheap
+# manifest/lock preflight (fast; npm and pub). drift is cargo, npm, pub or go (see
+# scripts/lib/drift.py); drift = "cargo" also makes the folder a Rust workspace for
+# rustfmt, clippy and cargo deny.
+
+[[lockfile]]
+path = "core/Cargo.lock"
+drift = "cargo"
+
+[[lockfile]]
+path = "test-vectors/conformance/ed25519_parity/go_circl/go.mod"
+drift = "go"   # independent Go vector generator
+
+[[inactive]]
+prefix = "core/third_party/ml-dsa-0.1.1-sigrelay.2/source/"
+reason = "vendored upstream ML-DSA .2 source; its own lockfile is not used (the fork builds through the core workspace lockfile)"
+
+[[lockfile]]
+path = "client/native/Cargo.lock"
+drift = "cargo"
+
+[[lockfile]]
+path = "relay/Cargo.lock"
+drift = "cargo"
+
+[[lockfile]]
+path = "app/flutter/pubspec.lock"
+drift = "pub"

@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""sigRelay pre-push hook (process 2.1, 2.2). Installed by scripts/install-hooks.
+
+Refuses non-fast-forward updates and deletions of main and of tags (tags never move),
+then runs the outgoing secret scan for every pushed ref: the commits after the remote's
+advertised commit, or all reachable history for a new ref or an unknown remote commit.
+A local hook: hooks can be skipped, so the merge and push procedures also run the scan.
+"""
+
+import os
+import subprocess
+import sys
+
+ZERO = "0" * 40
+
+
+def git(*args):
+    return subprocess.run(["git"] + list(args), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+
+
+def protected(remote_ref):
+    return remote_ref == "refs/heads/main" or remote_ref.startswith("refs/tags/")
+
+
+def refusal(local_sha, remote_ref, remote_sha):
+    if not protected(remote_ref) or remote_sha == ZERO:
+        return None
+    if local_sha == ZERO:
+        return "refusing to delete %s" % remote_ref
+    if remote_ref.startswith("refs/tags/") and local_sha != remote_sha:
+        return "refusing to move existing tag %s" % remote_ref
+    if git("cat-file", "-e", remote_sha + "^{commit}").returncode != 0:
+        return "cannot verify fast-forward for %s: remote commit %s is not local (fetch first)" % (
+            remote_ref, remote_sha[:12])
+    if git("merge-base", "--is-ancestor", remote_sha, local_sha).returncode != 0:
+        return "refusing non-fast-forward push to %s" % remote_ref
+    return None
+
+
+def main():
+    top = git("rev-parse", "--show-toplevel").stdout.decode().strip()
+    status = 0
+    for line in sys.stdin.read().splitlines():
+        parts = line.split()
+        if len(parts) != 4:
+            continue
+        _local_ref, local_sha, remote_ref, remote_sha = parts
+        reason = refusal(local_sha, remote_ref, remote_sha)
+        if reason:
+            print("pre-push: " + reason, file=sys.stderr)
+            status = 1
+            continue
+        if local_sha == ZERO:
+            continue
+        # Only a commit the destination advertises is known to be there. Local remote-tracking
+        # refs prove nothing about the destination (D-1), so a new ref or an unknown remote
+        # commit means scanning everything reachable from the pushed commit.
+        if remote_sha != ZERO and git("cat-file", "-e", remote_sha + "^{commit}").returncode == 0:
+            span = "%s..%s" % (remote_sha, local_sha)
+        else:
+            span = local_sha
+        code = subprocess.call([sys.executable, "-B", os.path.join(top, "scripts", "check"), "--outgoing", span])
+        if code != 0:
+            print("pre-push: outgoing secret scan failed for %s" % remote_ref, file=sys.stderr)
+            status = 1
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())

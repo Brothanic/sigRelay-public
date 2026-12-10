@@ -1,0 +1,8 @@
+generator: spec/vectors/codecs.py
+rows: 1854
+profiles: V2_DEV_2, V2_DEV_2_PROTO
+structural only; opaque crypto fields are synthetic
+ResponderContributionCommitmentSeedCore: 5482 = 8+4*32+8+1988+2*32+8+1988+2+32+8+1216+32
+BootstrapReplyPayloadCore: 12141 = 72+48+5482+48+2+32+8+1216+32+32+32+1216+3921
+BootstrapReply plaintext object: 12157 = 16+12141; smallest W bucket: 16384; ciphertext: 16400; W BootstrapReplyEnvelope: 17858 = 16+222+1120+4+16400+48+48 (cap 32768)
+field-controls.tsv: mutant, profile, accepted control, body offset, control and mutant field widths

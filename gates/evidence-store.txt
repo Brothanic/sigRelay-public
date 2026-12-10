@@ -1,0 +1,4 @@
+# Evidence store (process 9.1), backed up off this machine.
+# The default path is relative to the repository root.
+# SIGRELAY_EVIDENCE_STORE may override it with an existing absolute directory.
+../sigRelay-evidence

@@ -1,0 +1,99 @@
+# Paths that always need cross-family review (process 6.2, including the D-2 additions).
+# scripts/merge refuses a change touching any of them without an approving review
+# note from the other model family. Update in the same reviewed change as any move.
+#
+# Syntax: one pattern per line. A trailing "/" is a directory prefix; a pattern with
+# * ? or [ is a glob over the whole path (* also crosses "/"); anything else is an
+# exact path. "#" starts a comment.
+
+# Target layout (process 2.2, 6.2)
+core/crypto/
+core/wire/
+core/protocol/
+core/store/
+core/ffi/
+core/third_party/
+relay/
+client/
+spec/
+test-vectors/
+docs/invariants.md
+
+# Dependency manifests and lockfiles, in any folder
+*Cargo.toml
+*Cargo.lock
+*pubspec.yaml
+*pubspec.lock
+*package.json
+*package-lock.json
+*pnpm-lock.yaml
+*yarn.lock
+*go.mod
+*go.sum
+core/vendor.config.toml
+app/flutter/android/gradle/verification-metadata.xml
+
+# Check, scanner, review and proof machinery, toolchain pins. C04 retired the
+# qualification copies; new live check/proof machinery must be registered here when
+# added (process 6.2).
+# .gitignore files decide what the tree secret scan and the path policy see.
+scripts/
+gates/
+hooks/
+.github/
+.gitleaks.toml
+*.gitleaksignore
+clippy.toml
+deny.toml
+rust-toolchain.toml
+.flutter-version
+*rustfmt.toml
+*.gitignore
+.gitattributes
+
+# Process and authority documents: agent/process rules, normative contracts, designs,
+# security baselines and profiles, validation procedures, task requirements and
+# acceptance (project/tasks/, project/templates/), and handoff contracts. The current-
+# state page (project/board.md) and project/archive/ are records, not authority.
+project/handoffs/
+project/tasks/
+project/templates/
+docs/validation/
+docs/*contract*.md
+docs/*design*.md
+docs/architecture.md
+docs/identifier-privacy-model.md
+docs/m7-transport-security-baseline.md
+docs/m8-022-minimal-v2-wire-profile.md
+docs/m8-023-ml-dsa-downstream-maintenance.md
+docs/m8-account-access-trust-authority-redev.md
+docs/m8-srbe-first-slice-object-inventory.md
+docs/deferred-decisions.md
+docs/deferred-linux-ios-enablement-qualification.md
+docs/knowledge-base.md
+docs/debug-inspector-security.md
+docs/contact-share-links.md
+docs/m4-validation.md
+docs/toolchain-freshness-m3-inventory.md
+AGENTS.md
+CLAUDE.md
+docs/decisions.md
+docs/gates.md
+docs/agent-workflow.md
+docs/agent-docs.md
+docs/agent-implementation.md
+docs/agent-refactor.md
+docs/coding-conventions.md
+docs/toolchain-freshness-workflow.md
+
+# Android target linker/compiler configuration
+.cargo/
+
+# U9 measurement/scanner/qualification machinery (INV-6/7).
+tools/prototype-measure/
+
+# U10 device-session qualification machinery.
+tools/u10-session/
+
+# U9b development TLS/PostgreSQL host.
+relay/measure/

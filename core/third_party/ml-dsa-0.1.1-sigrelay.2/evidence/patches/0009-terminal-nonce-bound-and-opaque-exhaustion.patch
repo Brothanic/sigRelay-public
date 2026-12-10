@@ -1,0 +1,154 @@
+--- a/src/signing.rs
++++ b/src/signing.rs
+@@ -118,6 +118,26 @@
+ #[cfg(test)]
+ static SECRET_SCOPE_DROP_COUNT: AtomicUsize = AtomicUsize::new(0);
+ 
++/// Return the FIPS 204 rejection-sampling nonce-block starts which can be
++/// consumed without overflowing the two-byte `kappa + r` encoding.
++fn rejection_kappas(block_width: usize) -> Result<impl Iterator<Item = u16>, Error> {
++    let block_width_u16 = u16::try_from(block_width).map_err(|_| Error::new())?;
++    let final_offset = block_width_u16.checked_sub(1).ok_or_else(Error::new)?;
++    let last_start = u16::MAX.checked_sub(final_offset).ok_or_else(Error::new)?;
++
++    Ok((0..=last_start).step_by(block_width))
++}
++
++/// Map complete rejection-sampling exhaustion to the same opaque error used
++/// by the public fallible signing surfaces.
++fn first_accepted<I, T, F>(mut kappas: I, mut attempt: F) -> Result<T, Error>
++where
++    I: Iterator<Item = u16>,
++    F: FnMut(u16) -> Option<T>,
++{
++    kappas.find_map(&mut attempt).ok_or_else(Error::new)
++}
++
+ /// ML-DSA signing key (i.e. private/secret key).
+ ///
+ /// This type is initialized through a [`Seed`], and can be used to generate ML-DSA signatures.
+@@ -444,12 +464,11 @@
+                 .squeeze_new::<hybrid_array::typenum::U64>(),
+         );
+ 
+-        // Rejection sampling loop
+-        for (attempt, kappa) in (0..u16::MAX).step_by(P::L::USIZE).enumerate() {
+-            if attempt_limit.is_some_and(|limit| attempt >= limit) {
+-                break;
+-            }
+-
++        // Rejection sampling loop. Only complete L-element nonce blocks are
++        // admitted, so expand_mask's two-byte `kappa + r` encoding cannot wrap.
++        let kappas = rejection_kappas(P::L::USIZE)?;
++        let kappas = kappas.take(attempt_limit.unwrap_or(usize::MAX));
++        first_accepted(kappas, |kappa| {
+             let y = ScopedSecret::new(expand_mask::<P::L, P::Gamma1>(&rhopp, kappa));
+             let y_hat = ScopedSecret::new(y.ntt());
+             let w_hat = ScopedSecret::new(&self.A_hat * &*y_hat);
+@@ -480,7 +499,7 @@
+             {
+                 #[cfg(test)]
+                 FIRST_REJECTION_COUNT.fetch_add(1, Ordering::Relaxed);
+-                continue;
++                return None;
+             }
+ 
+             let ct0_hat = ScopedSecret::new(&c_hat * &self.t0_hat);
+@@ -492,21 +511,19 @@
+             if ct0.infinity_norm() >= P::Gamma2::U32 || h.hamming_weight() > P::Omega::USIZE {
+                 #[cfg(test)]
+                 SECOND_REJECTION_COUNT.fetch_add(1, Ordering::Relaxed);
+-                continue;
++                return None;
+             }
+ 
+             let accepted_z = ScopedSecret::new(z.mod_plus_minus::<SpecQ>());
+             let z = MaybeBox::new(accepted_z.clone());
+             #[cfg(test)]
+             SUCCESS_COUNT.fetch_add(1, Ordering::Relaxed);
+-            return Ok(Signature {
++            Some(Signature {
+                 c_tilde: c_tilde.clone(),
+                 z,
+                 h: h.clone(),
+-            });
+-        }
+-
+-        Err(Error::new())
++            })
++        })
+     }
+ 
+     /// This method reflects the randomized ML-DSA.Sign algorithm.
+@@ -514,7 +531,8 @@
+     /// # Errors
+     ///
+     /// This method will return an opaque error if the context string is more than 255 bytes long,
+-    /// or if it fails to get enough randomness.
++    /// if it fails to get enough randomness, or if rejection sampling exhausts all valid nonce
++    /// blocks.
+     // Algorithm 2 ML-DSA.Sign
+     #[cfg(feature = "rand_core")]
+     pub fn sign_randomized<R: TryCryptoRng + ?Sized>(
+@@ -548,7 +566,8 @@
+     ///
+     /// # Errors
+     ///
+-    /// This method can return an opaque error if it fails to get enough randomness.
++    /// This method can return an opaque error if it fails to get enough randomness or if rejection
++    /// sampling exhausts all valid nonce blocks.
+     // Algorithm 2 ML-DSA.Sign (optional pre-computed μ variant)
+     #[cfg(feature = "rand_core")]
+     pub fn sign_mu_randomized<R: TryCryptoRng + ?Sized>(
+@@ -937,6 +956,51 @@
+             expanded.try_raw_sign_mu(&mu, &rnd, Some(0))
+         }));
+         assert!(matches!(exhausted, Ok(Err(_))));
++    }
++
++    #[test]
++    fn sigrelay_terminal_nonce_blocks_are_complete_unique_and_fallible() {
++        for block_width in [4usize, 5, 7] {
++            let starts = rejection_kappas(block_width)
++                .expect("supported ML-DSA block width")
++                .collect::<std::vec::Vec<_>>();
++            let expected_block_count = (usize::from(u16::MAX) + 1) / block_width;
++            let expected_last_start = (expected_block_count - 1) * block_width;
++
++            assert_eq!(starts.len(), expected_block_count);
++            assert_eq!(
++                usize::from(*starts.last().expect("nonempty schedule")),
++                expected_last_start
++            );
++
++            let mut seen = std::vec![false; usize::from(u16::MAX) + 1];
++            for &start in &starts {
++                for offset in 0..block_width {
++                    let nonce = usize::from(start) + offset;
++                    assert!(nonce <= usize::from(u16::MAX));
++                    assert!(!core::mem::replace(&mut seen[nonce], true));
++                }
++            }
++
++            let maximum_start = usize::from(u16::MAX) - (block_width - 1);
++            let next_start = expected_last_start + block_width;
++            assert!(expected_last_start <= maximum_start);
++            assert!(next_start > maximum_start);
++            assert!(starts.iter().all(|&start| usize::from(start) != next_start));
++
++            let mut observed = std::vec::Vec::new();
++            let exhausted = std::panic::catch_unwind(core::panic::AssertUnwindSafe(|| {
++                first_accepted(
++                    rejection_kappas(block_width).expect("supported ML-DSA block width"),
++                    |kappa| {
++                        observed.push(kappa);
++                        None::<()>
++                    },
++                )
++            }));
++            assert!(matches!(exhausted, Ok(Err(_))));
++            assert_eq!(observed, starts);
++        }
+     }
+ 
+     #[test]

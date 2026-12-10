@@ -1,0 +1,132 @@
+{
+  "development_only_not_deliverable": true,
+  "ordered_patches": [
+    {
+      "expected_result_git_blobs": {
+        "src/algebra.rs": "e9c918ddd6b7f68bd73a9fe50f0471ab9fa45d94",
+        "src/sampling.rs": "8983eb8870bb2a18c0b53b4a0a146ef0a0a6a732"
+      },
+      "file": "upstream-pr-1386.patch",
+      "kind": "exact_upstream_backport",
+      "merge_commit": "31b75402e44bbd3b52745667c4aefc2f6fc7f081",
+      "order": 1,
+      "pull_request": 1386,
+      "sha256": "6fb0a69187b1e1a1d2dfb23a06471906f56f8ad01f84810e78f69ea46d6201a5",
+      "sha384": "6eafe16775b0a3ff242cd8ab409609ab0de9f81f1a186a9e36b77adf67c92cab530ad7c3dd93c581d06547855e72364f",
+      "source": "https://patch-diff.githubusercontent.com/raw/RustCrypto/signatures/pull/1386.patch",
+      "strip": 2
+    },
+    {
+      "effect": {
+        "package_version": "0.1.1-sigrelay.1",
+        "publish": false
+      },
+      "file": "patches/0002-downstream-package-metadata.patch",
+      "kind": "downstream_package_metadata",
+      "order": 2,
+      "sha256": "bff8691882a57eb838ff3a3f5bf37e3e749b13eeb243118d176523781368f196",
+      "sha384": "04a1a48c392ed02d4eddabdc59d755f4b964a151a168e7fb28d7e06aa4ede83a13d243215f0624acbcfee01c2222bc0c",
+      "strip": 1
+    },
+    {
+      "file": "patches/0003-development-only-notice.patch",
+      "kind": "development_only_notice",
+      "order": 3,
+      "sha256": "9f82981228fc8658bced8d9d4f7e2d26cb6169b18ffd63c7c3717e69b9438224",
+      "sha384": "c8c9e5a9173dcf0463a902f3b6abffefd025ee65c3c17e9fa849dc0554f30267a645c8821b8e9cbac3f588aa38f64f1b",
+      "strip": 1
+    },
+    {
+      "effect": {
+        "zeroize_feature_directly_enables": "shake/zeroize"
+      },
+      "file": "patches/0004-direct-shake-zeroize-feature.patch",
+      "kind": "downstream_direct_feature_edge",
+      "order": 4,
+      "sha256": "2802ff0f35c618dbe027bde42ed9879da7183b7f89678b8b6582977d3f5e23dc",
+      "sha384": "96d0c9a947f13cb0aa3f18a8a43f3735f9758b6cb4702a4c2f02445895a46ef087b3f55c8b84c2656965cea24889d539",
+      "strip": 1
+    },
+    {
+      "effect": {
+        "fallible_randomized_core": true,
+        "identified_rust_owned_secret_lifetimes_raii_zeroized": true,
+        "public_algorithm_and_wire_semantics_changed": false
+      },
+      "file": "patches/0005-sigrelay-secret-lifetime-and-fallible-signing.patch",
+      "kind": "sigrelay_secret_lifetime_and_contained_failure_hardening",
+      "order": 5,
+      "sha256": "c423af01dfc1889a60afe2667fdfbab3541c25cad0ff0ebfbe295b71e152ddb8",
+      "sha384": "dfcc6f7de595846a51e659eb50e74a14ed76857898156120090450a3f67e0db823126f27795d566f2def56053335c94d",
+      "strip": 1
+    },
+    {
+      "file": "patches/0006-hardening-status-notice.patch",
+      "kind": "development_only_hardening_status_notice",
+      "order": 6,
+      "sha256": "bde29dcd2133bbe9120de73b6893ffc8dda3c261c51f2d834f1fc87c1119a1e7",
+      "sha384": "889d28329662bfe2fd1ae11ba28ea011f020666e204309b442ec00d61f3849c7c53f504fa4f061fa387c1ac0bf2fa92f",
+      "strip": 1
+    },
+    {
+      "effect": {
+        "keygen_partial_rng_failure_raii_cleaned": true,
+        "public_rng_error_type_preserved": true,
+        "supported_archive_complete_gate_documented": true
+      },
+      "file": "patches/0007-keygen-partial-rng-raii.patch",
+      "kind": "sigrelay_keygen_partial_rng_failure_hardening",
+      "order": 7,
+      "sha256": "4300cab6f948175d1d21828a51e366635743574be91061d3c1770cb4b59031b6",
+      "sha384": "d150a98edefceeb579fe1eb5c9fcabbed7075145a811048f61fe45a83c29d2a7c3496198639c1a3b3dc9f4a3d3bbb0b8",
+      "strip": 1
+    },
+    {
+      "effect": {
+        "locked_downstream_package_version": "0.1.1-sigrelay.1",
+        "locked_offline_feature_set": "alloc,rand_core,zeroize",
+        "zeroize_edges_locked": true
+      },
+      "file": "patches/0008-locked-downstream-resolution.patch",
+      "kind": "downstream_locked_resolution",
+      "order": 8,
+      "sha256": "e9137c6dd657e9e8d6a1e9208bc49df9c9b55732dab4ce6aecbdf58b0475d6fc",
+      "sha384": "793ab987845441a43b6daead447b412cf86600185e134ad6ac3c858969d53835b07063c09a590985b66de5b36b493bcb",
+      "strip": 1
+    },
+    {
+      "effect": {
+        "complete_nonce_blocks_only": true,
+        "randomized_exhaustion_is_opaque_and_fallible": true,
+        "randomized_nonce_overflow_or_reuse": false
+      },
+      "file": "patches/0009-terminal-nonce-bound-and-opaque-exhaustion.patch",
+      "kind": "sigrelay_terminal_nonce_bound_and_opaque_exhaustion",
+      "order": 9,
+      "sha256": "4f3e0bbcf63dcce3bf5b390ce8e92de1ed1622847a49c3bae8c8838b17e0c541",
+      "sha384": "130e636d8b1e85aa5f252e537c8c122be69a3aed919cbb0a0bbd81fb28678c6931392d891380a8ad393f3cef18da7026",
+      "strip": 1
+    },
+    {
+      "effect": {
+        "accepted_predecessor_source_tree_sha384": "9e6a5157bcd6bc0064e84b7afbfa36f951c4af6a5e9a533372928ace4f00e5b75af9e5ea9ca94f031b748f9efe7d8cbd",
+        "accepted_rust_census_sha384": "4690e0f2325e4dd33d2d02f91fe717cdaeac2a4317be00ab3bbac81be6c218f1ec7ec1e649eaad0689037e61eeaac675",
+        "algorithm_rust_bytes_changed": false,
+        "consumer_state_assertion": "explicit_verifier_input",
+        "package_version": "0.1.1-sigrelay.2"
+      },
+      "file": "patches/0010-consumer-aware-lifecycle-successor.patch",
+      "kind": "consumer_aware_lifecycle_successor",
+      "order": 10,
+      "sha256": "7fa7691199f6dc4e8b7cf3bf9bdb7bc38bd7a9154a403aaf12cccc8f21f86d1e",
+      "sha384": "d9c0a9a0013c3758b897660de991c4834b104d4aecf386a5c5b156b6f1f6265660c594cdea9124a72c0625f4fe9ea831",
+      "strip": 1
+    }
+  ],
+  "consumer_state_assertion": "explicit_verifier_input",
+  "consumer_transition_authorized": false,
+  "phase": "consumer_aware_lifecycle_successor",
+  "schema": 1,
+  "sigrelay_security_hardening_applied": true,
+  "upstream_contact": "NOT_CONTACTED"
+}

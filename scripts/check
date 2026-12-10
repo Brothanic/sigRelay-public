@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""sigRelay gate entry point (process 2.2, 3, 4, 7). See docs/gates.md.
+
+  scripts/check --fast | --full | --long      run a tier (--long --only ID runs chosen long items)
+  scripts/check --staged                      pre-commit: staged secret scan, path policy, publication scrub, size ratchet
+  scripts/check --outgoing <range>            pre-push: secret scan of outgoing commits
+  scripts/check --fast --update-baseline      tighten the size baseline (remove/lower only)
+
+Writes one JSON log per run under target/gates/logs/ (ignored), with raw tool output
+in a separate raw/ folder next to it that is never printed. The JSON record and the
+console carry structured outcomes only. Exit 0 only if every check passes; quarantined
+long-tier failures are `debt` (exit 1), never a pass.
+"""
+
+import argparse
+import os
+import sys
+import tempfile
+import time
+import traceback
+
+sys.dont_write_bytecode = True  # keep __pycache__ out of the tree
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from lib import capacity, checkrun, common, gatepolicy, pathpolicy, pathtriggers, sources  # noqa: E402
+
+
+def parse(argv):
+    p = argparse.ArgumentParser(prog="scripts/check", description=__doc__.split("\n")[0])
+    tier = p.add_mutually_exclusive_group()
+    tier.add_argument("--fast", dest="tier", action="store_const", const="fast")
+    tier.add_argument("--full", dest="tier", action="store_const", const="full")
+    tier.add_argument("--long", dest="tier", action="store_const", const="long")
+    scope = p.add_mutually_exclusive_group()
+    scope.add_argument("--staged", action="store_true", help="pre-commit checks on the index")
+    scope.add_argument("--outgoing", metavar="RANGE", help="scan commits in RANGE (for example origin/main..HEAD)")
+    p.add_argument("--only", action="append", metavar="ID", help="run only these test items of the tier")
+    p.add_argument("--online", action="store_true", help="let Cargo and Go test items fetch locked dependencies (CI, cold setup)")
+    p.add_argument("--log", metavar="PATH", help="JSON log path (outside the repository or under target/)")
+    p.add_argument("--update-baseline", action="store_true", help="tighten gates/size-baseline.json")
+    p.add_argument("--init-size-baseline", action="store_true", help=argparse.SUPPRESS)
+    args = p.parse_args(argv)
+    if not (args.tier or args.staged or args.outgoing):
+        p.error("choose --fast, --full, --long, --staged or --outgoing RANGE")
+    if args.tier and (args.staged or args.outgoing):
+        p.error("--staged and --outgoing run on their own")
+    if args.log and not _log_location_ok(args.log):
+        p.error("--log must be outside the repository or under its ignored target/ folder")
+    return args
+
+
+def _log_location_ok(path):
+    real, root = os.path.realpath(path), os.path.realpath(common.ROOT)
+    return not real.startswith(root + os.sep) or real.startswith(os.path.join(root, "target") + os.sep)
+
+
+def run_steps(steps, ctx, record, fail_fast=()):
+    """Check source integrity around each step and stop if a fail_fast step fails."""
+    ok, debt, drift = True, False, []
+    policy = ctx.get("policy")
+    expected_names = dict(policy.steps[record["tier"]]) if policy is not None else {}
+    for name, step in steps:
+        before = checkrun.source_state()
+        try:
+            result = step(ctx)
+        except Exception as err:  # a crashing check is a failing check; the traceback stays in the raw log
+            ctx["raw"].save("crash-%s.log" % name, traceback.format_exc())
+            result = common.Result(name, "fail", "check crashed (%s; traceback in raw log)" % type(err).__name__)
+        if name == "sizes" and (ctx["update"] or ctx["init"]):
+            record["source"] = checkrun.source_state()  # the baseline rewrite is this run's purpose
+            record["baseline_rewritten"] = True
+        elif checkrun.source_state() != before:
+            drift.append(name)
+            result = common.Result(result.name, "fail", "source inputs changed during this check",
+                                   result.details, result.seconds)
+        if name in expected_names and result.status == "pass" and result.name != expected_names[name]:
+            result = common.Result(result.name, "fail", "passing result does not match the evidence policy",
+                                   result.details, result.seconds)
+        ok = ok and result.status != "fail"
+        debt = debt or result.status == "debt"
+        record["checks"].append(dict(result.as_dict(), step=name))
+        print("%-4s %-22s %s (%.1fs)" % (result.status.upper(), result.name, result.summary, result.seconds))
+        for line in (result.details.get("failures") or result.details.get("problems") or [])[:15]:
+            print("       - %s" % line)
+        for row in result.details.get("findings", [])[:15]:
+            print("       - %s %s:%s %s" % (row["rule"], row["file"], row["line"], row["commit"]))
+        if name in fail_fast and result.status == "fail":
+            break
+    return ok, debt, drift
+
+
+def allocate_log(explicit, stamp, label):
+    if explicit:
+        log_path = os.path.abspath(explicit)
+        os.makedirs(os.path.dirname(log_path), exist_ok=True)
+        if os.path.lexists(log_path) or os.path.lexists(log_path + ".tmp"):
+            raise FileExistsError(log_path)
+    else:
+        report_dir = tempfile.mkdtemp(prefix="check-%s-" % stamp, suffix="-%s.d" % label, dir=common.log_dir())
+        return report_dir[:-2] + ".json", report_dir
+    report_dir = os.path.splitext(log_path)[0] + ".d"
+    # This mkdir is the reservation for the record and all its artifacts.
+    os.mkdir(report_dir, mode=0o700)
+    return log_path, report_dir
+
+
+def main(argv):
+    common.install_signal_handlers()
+    args = parse(argv)
+    build_env = checkrun.sanitize_build_environment()
+    try:
+        capacity_scale = capacity.scale()
+    except ValueError as err:
+        print("REFUSED: %s" % err, file=sys.stderr)
+        return 2
+    started = time.monotonic()
+    steps = checkrun.plan(args.tier, args.staged, args.outgoing, args.only)
+    policy = None
+    if args.tier:
+        try:
+            policy = gatepolicy.read(sources.Source("tree"))
+            if [step for step, _ in steps] != [step for step, _ in policy.steps[args.tier]]:
+                raise ValueError("the implementation's steps differ from the evidence policy")
+        except ValueError as err:
+            print("REFUSED: %s" % err, file=sys.stderr)
+            return 2
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    label = args.tier or ("staged" if args.staged else "outgoing")
+    check_base = pathtriggers.resolve_base() if args.tier else None
+    try:
+        log_path, report_dir = allocate_log(args.log, stamp, label)
+    except FileExistsError:
+        print("REFUSED: log or report path is already reserved", file=sys.stderr)
+        return 2
+    mode = "index" if args.staged else "tree"
+    try:
+        preflight = pathpolicy.preflight(sources.Source(mode), optional=True)
+    except (common.GitError, ValueError, OSError):
+        preflight = common.Result("path-preflight", "fail", "could not read path policy or metadata")
+    if preflight.status == "fail":
+        record = {"tier": label, "result": "fail", "report_dir": os.path.basename(report_dir),
+                  "checks": [preflight.as_dict()]}
+        common.write_json(log_path, record)
+        print("FAIL %-22s %s" % (preflight.name, preflight.summary))
+        for problem in preflight.details.get("problems", [])[:15]:
+            print("       - %s" % problem)
+        print("log %s" % log_path)
+        return 1
+    ctx = {"offline": not args.online, "update": args.update_baseline, "init": args.init_size_baseline,
+           "policy": policy, "check_base": check_base,
+           "report": lambda name: os.path.join(report_dir, name),
+           "raw": common.RawLogs(os.path.join(report_dir, "raw"))}
+    ctx["long_fail_fast"] = args.tier == "long" and os.environ.get(checkrun.MERGE_LONG_FAIL_FAST) == "1"
+    record = {"capacity_scale": float(capacity_scale), "capacity_scale_decimal": str(capacity_scale), "tier": label, "started": common.utc_now(), "argv": argv, "source": checkrun.source_state(),
+              "config_sha384": checkrun.config_digests(), "report_dir": os.path.basename(report_dir),
+              "environment": checkrun.environment(label, ctx["offline"]), "checks": []}
+    record["environment"]["build_environment"] = build_env
+    timed_out = [name for name, version in record["environment"]["tools"].items()
+                 if version == "unavailable (timeout)"]
+    if timed_out:
+        record["checks"].append(common.Result("tools:versions", "fail", "tool version probe timed out",
+                                             {"problems": timed_out}).as_dict())
+    if args.tier:
+        record["tier_contents"] = checkrun.TIER_DOC[args.tier]
+        record["check_base"] = check_base
+        if policy.receipt:
+            record["evidence_policy"] = policy.receipt
+    fail_fast = ()
+    if args.tier == "full" and os.environ.get(checkrun.MERGE_FULL_PREFLIGHT) == "1":
+        fail_fast = checkrun.FULL_DEPENDENCY_STEPS
+        steps.sort(key=lambda step: step[0] not in fail_fast)
+    if ctx["long_fail_fast"]:
+        fail_fast = ("toolchain", "known-failures")
+        if timed_out:
+            steps = []
+    ok, debt, drift = run_steps(steps, ctx, record, fail_fast)
+    record["source_final"] = checkrun.source_state()
+    record["source_validation"] = {"phases": len(record["checks"]), "changed_during": drift,
+                                   "unchanged": not drift and record["source_final"] == record["source"]}
+    ok = ok and not timed_out and record["source_validation"]["unchanged"]
+    record["wall_seconds"] = round(time.monotonic() - started, 1)
+    record["result"] = "fail" if not ok else ("debt" if debt else "pass")
+    common.write_json(log_path, record)
+    print("%s: %s tier in %.1fs; log %s (sha384 %s)" % (record["result"].upper(), label, record["wall_seconds"],
+                                                      log_path, common.sha384_file(log_path)[:16]))
+    return 0 if record["result"] == "pass" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

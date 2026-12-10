@@ -1,0 +1,3 @@
+# Empty after C07: frozen failing tests retired to ref/m8-023-step3-frozen.
+# Their unresolved causes remain in docs/regression-catalogue.json for the rebuild.
+failure = []

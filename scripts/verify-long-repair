@@ -1,0 +1,37 @@
+#!/usr/bin/env python3
+"""Verify a targeted Long repair bundle without running a gate or updating Git."""
+
+import argparse
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from lib import common, devmerge, mergeflow, repairproof  # noqa: E402
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("candidate")
+    parser.add_argument("failed_tip")
+    parser.add_argument("item")
+    parser.add_argument("sha384")
+    parser.add_argument("record")
+    parser.add_argument("--full-record", help="passing Full evidence from the repair candidate for an ignored-only item")
+    args = parser.parse_args(argv)
+    try:
+        if not all(devmerge.SHA.fullmatch(pin) for pin in (args.candidate, args.failed_tip)):
+            raise ValueError
+        bundle = mergeflow.load_bundle(args.record)
+        full_bundle = mergeflow.load_bundle(args.full_record) if args.full_record else None
+        repairproof.verify(bundle, args.candidate, args.failed_tip, args.item, args.sha384, full_bundle=full_bundle)
+    except (OSError, ValueError, TypeError, KeyError, common.GitError, mergeflow.Refused):
+        print("REFUSED: targeted Long evidence does not prove the frozen repair", file=sys.stderr)
+        return 2
+    print("verified exact-tip targeted Long repair evidence")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -1,0 +1,29 @@
+{
+  "accepted_predecessor_source_tree_sha384": "9e6a5157bcd6bc0064e84b7afbfa36f951c4af6a5e9a533372928ace4f00e5b75af9e5ea9ca94f031b748f9efe7d8cbd",
+  "accepted_rust_census_sha384": "4690e0f2325e4dd33d2d02f91fe717cdaeac2a4317be00ab3bbac81be6c218f1ec7ec1e649eaad0689037e61eeaac675",
+  "cargo_verification_environment": {
+    "ambient_overrides": "CARGO_*, RUSTUP_*, RUSTC, RUSTC_WRAPPER, RUSTC_WORKSPACE_WRAPPER, RUSTFLAGS, RUSTDOCFLAGS, HOME, and USERPROFILE are not inherited",
+    "cargo_config": "no config or config.toml is permitted in Cargo's native-workspace ancestor/default-home discovery surface or below native",
+    "cargo_home": "the platform-default .cargo directory is used only for its existing offline package cache after config absence is proved",
+    "network": "cargo is invoked with --locked, --offline, and CARGO_NET_OFFLINE=true",
+    "scope": "the verifier proves resolution identity only in this sanitized environment; it does not claim arbitrary caller environments are safe"
+  },
+  "consumer_state_not_embedded_in_source_evidence": true,
+  "consumer_transition_authorized": false,
+  "development_only_not_deliverable": true,
+  "git_attribute_verification": {
+    "actual_files": "effective git check-attr results are class-checked for every actual .2 file",
+    "classes": "regular text is LF, the retained crate is binary, the upstream patch keeps -blank-at-eol, and root/nested downstream patches use -whitespace",
+    "future_paths": "synthetic root and nested future patch paths are checked",
+    "negative_probe": "a later path-specific -text override for actual source/src/signing.rs must take effect and then be rejected"
+  },
+  "integrated_core_dependency": "ml-dsa = { path = \"../../third_party/ml-dsa-0.1.1-sigrelay.2/source\", version = \"=0.1.1-sigrelay.2\", default-features = false, features = [\"alloc\", \"rand_core\", \"zeroize\"] }",
+  "integration_requires_separate_review": true,
+  "phase": "consumer_aware_lifecycle_successor",
+  "schema": 1,
+  "source_only_dependency": "ml-dsa = { version = \"=0.1.1\", default-features = false, features = [\"alloc\", \"zeroize\"] }",
+  "states": [
+    "source-only",
+    "integrated-core"
+  ]
+}

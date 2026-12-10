@@ -1,0 +1,10 @@
+# Reviewed rustfmt exceptions only; never counted as passes. Keep empty by default.
+# To add debt, replace file = [] with [[file]] rows containing:
+# path = "repo/relative/file.rs"
+# sha384 = "<exact lowercase SHA-384 of current bytes>"
+# expires = "YYYY-MM-DD"  # today through at most 30 days ahead
+# reason = "<reviewed reason>"
+#
+# Owner decision 2026-11-09: kept exceptions remain until their modules are split.
+
+file = []

@@ -1,0 +1,236 @@
+# Independent record of the core checks on GitHub-hosted Linux runners (process 6.1,
+# OD-5 (a): free runners, no paid plan). Reviewed check machinery.
+# fast + full on main; full + long on demand.
+# Tools are downloaded at pinned versions and verified against the published SHA-256.
+name: checks
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+env:
+  RUST_TOOLCHAIN: "1.95.0"
+  FLUTTER_VERSION: "3.41.6"
+  FLUTTER_SHA256: "503b3e6b7d352fca5d21b6474eca95ad544d8fc3b053782eab63a360c7fc7569"
+  GO_VERSION: "1.27.1"
+  GO_SHA256: "63d339f0da5ab53635a56f2490a7984dfe12dfcff22ad749f63edaf590168445"
+  GITLEAKS_VERSION: "8.30.1"
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+  CARGO_DENY_VERSION: "0.20.2"
+  CARGO_DENY_SHA256: "9f12ed4c49936e09b48bf862b595cde2fe64fcbd9d74dfacac6131ca824c8d5f"
+  OSV_SCANNER_VERSION: "2.7.0"
+  OSV_SCANNER_SHA256: "160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b"
+  POSTGRES_VERSION: "18.6"
+  POSTGRES_SHA256: "555610c24d53e4316da5b7d3fc25c279d96856d5e0e23ee308c328c5fa881d9f"
+  CARGO_TERM_COLOR: never
+
+jobs:
+  fast:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned tools
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/bin"; mkdir -p "$bin"; cd "$RUNNER_TEMP"
+          curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar -xzf gitleaks.tgz -C "$bin" gitleaks
+          echo "$bin" >> "$GITHUB_PATH"
+          curl -sSfL -o go.tgz "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz"
+          echo "${GO_SHA256}  go.tgz" | sha256sum -c -
+          tar -xzf go.tgz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt,clippy
+      # Analyze/widget tests only; CI does not build an APK or need Android SDK.
+      - name: Install pinned Flutter
+        run: |
+          set -euo pipefail
+          export PUB_CACHE="$RUNNER_TEMP/pub-cache"
+          echo "PUB_CACHE=$PUB_CACHE" >> "$GITHUB_ENV"
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          echo "${FLUTTER_SHA256}  flutter.tar.xz" | sha256sum -c -
+          tar -xJf flutter.tar.xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          # Warm the locked graph online; the gate itself always resolves offline.
+          cd "$GITHUB_WORKSPACE/app/flutter"
+          "$RUNNER_TEMP/flutter/bin/flutter" pub get --enforce-lockfile
+      - name: Outgoing secret scan of the pushed commits
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            python3 scripts/check --outgoing "$AFTER"
+          else
+            python3 scripts/check --outgoing "$BEFORE..$AFTER"
+          fi
+      # Distro build tools only; no distro PostgreSQL engine or service.
+      - name: Install PostgreSQL build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential bison flex pkg-config ca-certificates
+      - name: Identify qualified PostgreSQL build
+        id: pg-engine
+        run: key=$(python3 -B relay/postgres/build.py key) && echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Cache qualified PostgreSQL build
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: target/gates/cache/postgres/engines/${{ steps.pg-engine.outputs.key }}
+          key: pg-${{ runner.os }}-${{ runner.arch }}-${{ env.POSTGRES_VERSION }}-${{ env.POSTGRES_SHA256 }}-${{ hashFiles('relay/postgres/build.py', 'gates/postgres-pin.toml') }}-${{ steps.pg-engine.outputs.key }}
+      - name: Provision qualified PostgreSQL
+        run: python3 relay/postgres/build.py
+      - name: Fast tier
+        env:
+          SIGRELAY_CHECK_BASE: ${{ github.event.before }}
+        run: python3 scripts/check --fast --online --log "$RUNNER_TEMP/check-fast.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: check-fast-log
+          path: |
+            ${{ runner.temp }}/check-fast.json
+            ${{ runner.temp }}/check-fast.d/
+            target/gates/cache/postgres/build.log
+            target/gates/cache/postgres/provenance.json
+            target/gates/cache/postgres/build-complete.json
+          retention-days: 30
+
+  full:
+    if: always() && !cancelled() && (github.event_name != 'push' || needs.fast.result == 'success')
+    needs: fast
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned tools
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/bin"; mkdir -p "$bin"; cd "$RUNNER_TEMP"
+          curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar -xzf gitleaks.tgz -C "$bin" gitleaks
+          deny="cargo-deny-${CARGO_DENY_VERSION}-x86_64-unknown-linux-musl"
+          curl -sSfL -o deny.tgz "https://github.com/EmbarkStudios/cargo-deny/releases/download/${CARGO_DENY_VERSION}/${deny}.tar.gz"
+          echo "${CARGO_DENY_SHA256}  deny.tgz" | sha256sum -c -
+          tar -xzf deny.tgz --strip-components=1 -C "$bin" "${deny}/cargo-deny"
+          curl -sSfL -o "$bin/osv-scanner" "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SCANNER_SHA256}  $bin/osv-scanner" | sha256sum -c -
+          chmod +x "$bin/osv-scanner"
+          echo "$bin" >> "$GITHUB_PATH"
+          curl -sSfL -o go.tgz "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz"
+          echo "${GO_SHA256}  go.tgz" | sha256sum -c -
+          tar -xzf go.tgz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt,clippy
+      # Analyze/widget tests only; CI does not build an APK or need Android SDK.
+      - name: Install pinned Flutter
+        run: |
+          set -euo pipefail
+          export PUB_CACHE="$RUNNER_TEMP/pub-cache"
+          echo "PUB_CACHE=$PUB_CACHE" >> "$GITHUB_ENV"
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o flutter.tar.xz "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz"
+          echo "${FLUTTER_SHA256}  flutter.tar.xz" | sha256sum -c -
+          tar -xJf flutter.tar.xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+          # Warm the locked graph online; the gate itself always resolves offline.
+          cd "$GITHUB_WORKSPACE/app/flutter"
+          "$RUNNER_TEMP/flutter/bin/flutter" pub get --enforce-lockfile
+      - name: Fetch locked crates
+        run: |
+          set -euo pipefail
+          (cd core && cargo fetch --locked)
+      - name: Fetch locked Go comparator modules
+        env:
+          GOENV: "off"
+          GOWORK: "off"
+          GOTOOLCHAIN: "local"
+          GOFLAGS: "-mod=readonly"
+        run: go -C test-vectors/conformance/ed25519_parity/go_circl mod download
+      # Distro build tools only; no distro PostgreSQL engine or service.
+      - name: Install PostgreSQL build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential bison flex pkg-config ca-certificates
+      - name: Identify qualified PostgreSQL build
+        id: pg-engine
+        run: key=$(python3 -B relay/postgres/build.py key) && echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Cache qualified PostgreSQL build
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: target/gates/cache/postgres/engines/${{ steps.pg-engine.outputs.key }}
+          key: pg-${{ runner.os }}-${{ runner.arch }}-${{ env.POSTGRES_VERSION }}-${{ env.POSTGRES_SHA256 }}-${{ hashFiles('relay/postgres/build.py', 'gates/postgres-pin.toml') }}-${{ steps.pg-engine.outputs.key }}
+      - name: Provision qualified PostgreSQL
+        run: python3 relay/postgres/build.py
+      - name: Full tier
+        run: python3 scripts/check --full --online --log "$RUNNER_TEMP/check-full.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: check-full-log
+          path: |
+            ${{ runner.temp }}/check-full.json
+            ${{ runner.temp }}/check-full.d/
+            target/gates/cache/postgres/build.log
+            target/gates/cache/postgres/provenance.json
+            target/gates/cache/postgres/build-complete.json
+          retention-days: 30
+
+  long:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    # GitHub-hosted jobs stop at 6 h. The pre-cleanup frozen suite needs about 7.6 h
+    # serially, so it ends incomplete here (never a pass) until cleanup step 5.
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain
+        run: rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component rustfmt,clippy
+      # Distro build tools only; no distro PostgreSQL engine or service.
+      - name: Install PostgreSQL build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential bison flex pkg-config ca-certificates
+      - name: Identify qualified PostgreSQL build
+        id: pg-engine
+        run: key=$(python3 -B relay/postgres/build.py key) && echo "key=$key" >> "$GITHUB_OUTPUT"
+      - name: Cache qualified PostgreSQL build
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: target/gates/cache/postgres/engines/${{ steps.pg-engine.outputs.key }}
+          key: pg-${{ runner.os }}-${{ runner.arch }}-${{ env.POSTGRES_VERSION }}-${{ env.POSTGRES_SHA256 }}-${{ hashFiles('relay/postgres/build.py', 'gates/postgres-pin.toml') }}-${{ steps.pg-engine.outputs.key }}
+      - name: Provision qualified PostgreSQL
+        run: python3 relay/postgres/build.py
+      - name: Long tier
+        run: python3 scripts/check --long --online --log "$RUNNER_TEMP/check-long.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        if: always()
+        with:
+          name: check-long-log
+          path: |
+            ${{ runner.temp }}/check-long.json
+            ${{ runner.temp }}/check-long.d/
+            target/gates/cache/postgres/build.log
+            target/gates/cache/postgres/provenance.json
+            target/gates/cache/postgres/build-complete.json
+          retention-days: 90

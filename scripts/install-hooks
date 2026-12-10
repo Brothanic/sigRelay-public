@@ -1,0 +1,23 @@
+#!/bin/sh
+# Install the sigRelay hooks (hooks/pre-commit, hooks/pre-push) by pointing
+# core.hooksPath at the tracked hooks/ folder. In a linked worktree with
+# extensions.worktreeConfig enabled, the setting is written for this worktree only;
+# otherwise it is refused for linked worktrees so other checkouts keep their hooks.
+# Undo: git config [--worktree] --unset core.hooksPath
+set -eu
+top=$(git rev-parse --show-toplevel)
+cd "$top"
+chmod +x hooks/pre-commit hooks/pre-push
+git_dir=$(git rev-parse --git-dir)
+common_dir=$(git rev-parse --git-common-dir)
+if [ "$(cd "$git_dir" && pwd -P)" = "$(cd "$common_dir" && pwd -P)" ]; then
+  git config core.hooksPath hooks
+  echo "core.hooksPath=hooks (repository config)"
+elif [ "$(git config --get extensions.worktreeConfig || true)" = "true" ]; then
+  git config --worktree core.hooksPath hooks
+  echo "core.hooksPath=hooks (this worktree only)"
+else
+  echo "refusing: linked worktree without extensions.worktreeConfig; setting core.hooksPath" >&2
+  echo "here would change the hooks of every worktree of this repository." >&2
+  exit 1
+fi

@@ -1,0 +1,23 @@
+// Syncthing ignore rules for sigRelay.
+// Sync source/config/docs/scripts; keep Git metadata and generated build/dependency output local.
+
+.git/
+.git/**
+
+.DS_Store
+.env
+*.log
+
+// Dart / Flutter local package state
+.dart_tool/
+**/.dart_tool/
+build/
+**/build/
+
+// Node local package state
+node_modules/
+**/node_modules/
+
+// Rust local build output
+target/
+**/target/

@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Build/verify the frozen native Android libraries; never install missing tools.
+
+Run from repository root with pinned Rust first on PATH and RUSTUP_TOOLCHAIN set.
+Requires --ndk installed r28c root, --output disposable output outside the source,
+and a lane-owned SIGRELAY_GATE_CACHE (host TMPDIR unchanged). No app packaging or device run.
+"""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from lib import android, cacheenv, common, tomlmini
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--ndk', required=True)
+    parser.add_argument('--output', required=True)
+    parser.add_argument('--network-config', help='compile a session-bound PROTO network app')
+    args = parser.parse_args()
+    output, ndk = Path(args.output).resolve(), Path(args.ndk).resolve()
+    if Path.cwd() != Path(common.ROOT) or output == Path(common.ROOT) or Path(common.ROOT) in output.parents:
+        parser.error('invoke from repo root; output must be outside source')
+    caches = cacheenv.owned_build_caches(common.ROOT, output)
+    if android.check().status != 'pass':
+        parser.error('Android freeze/ABI ownership gate failed')
+    pin = tomlmini.load(str(Path(common.GATES) / 'toolchains.toml'))['android']
+    code, out, _, _ = common.run(['rustc', '--version'])
+    if code or out.decode().split()[1] != pin['rust']:
+        parser.error('Rust compiler missing or wrong version')
+    code, out, _, _ = common.run(['rustc', '-vV'])
+    identity = dict(line.split(': ', 1) for line in out.decode().splitlines() if ': ' in line)
+    allowed = (pin['rust'], pin['rust'] + '-' + identity.get('host', ''))
+    if code or not identity.get('host') or os.environ.get('RUSTUP_TOOLCHAIN') not in allowed:
+        parser.error('RUSTUP_TOOLCHAIN must match frozen release and compiler host')
+    code, out, _, _ = common.run(['rustc', '--print', 'target-libdir', '--target', pin['target']])
+    if code or not list(Path(out.decode().strip()).glob('libstd-*.rlib')):
+        parser.error('Android target std missing: ask the checkout owner to install it')
+    properties = dict(line.split('=', 1) for line in (ndk / 'source.properties').read_text().splitlines() if '=' in line)
+    if properties.get('Pkg.Revision ', '').strip() != pin['ndk']:
+        parser.error('installed NDK revision differs from freeze')
+    bins = list((ndk / 'toolchains/llvm/prebuilt').glob('*/bin'))
+    if len(bins) != 1:
+        parser.error('expected one installed NDK host toolchain')
+    bins = bins[0]
+    for tool in (pin['linker'], pin['ar'], 'llvm-readelf', 'llvm-nm'):
+        if not os.access(bins / tool, os.X_OK):
+            parser.error('required NDK tool missing: ' + tool)
+    if not shutil.which('cargo'):
+        parser.error('Cargo missing')
+    # Override ambient cross-compilation settings; no user/global Cargo config edits.
+    env = {'PATH': str(Path(shutil.which('rustc')).parent) + os.pathsep + str(bins) + os.pathsep + os.environ['PATH'],
+           'CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER': str(bins / pin['linker']),
+           'CC_aarch64_linux_android': str(bins / pin['linker']),
+           'AR_aarch64_linux_android': str(bins / pin['ar']),
+           'CFLAGS_aarch64_linux_android': '', 'RUSTFLAGS': '', 'CARGO_ENCODED_RUSTFLAGS': ''}
+    output.mkdir(parents=True, exist_ok=True)
+    record = {'source_commit': common.run(['git', 'rev-parse', 'HEAD'])[1].decode().strip(), 'caches': caches, 'pin': pin, 'ndk': str(ndk), 'profiles': {}, 'result': 'fail'}
+    for profile in pin['profiles']:
+        target = output / ('android-' + profile)
+        cmd = ['cargo', 'build', '--locked', '--release', '--lib', '--manifest-path', 'client/native/Cargo.toml',
+               '--target', pin['target'], '--target-dir', str(target), '--no-default-features', '--features', profile]
+        code, stdout, stderr, seconds = common.run(cmd, env=env, timeout=1200)
+        (output / ('build-' + profile + '.log')).write_bytes(stdout + stderr)
+        record['profiles'][profile] = {'command': cmd, 'exit_code': code, 'seconds': seconds}
+        if code:
+            common.write_json(str(output / 'android-build.json'), record)
+            return code
+        library = target / pin['target'] / 'release/libsigrelay_native.so'
+        if list(target.rglob('libsigrelay_v2dev_application_suite.so')):
+            raise ValueError('standalone FFI cdylib produced: interposition risk')
+        shared = list(library.parent.glob('*.so'))
+        if shared != [library]:
+            raise ValueError('unexpected top-level shared libraries')
+        record['profiles'][profile].update(android.verify_elf(library, bins, Path(common.ROOT) / 'core/ffi/include/sigrelay.h'))
+        record['profiles'][profile]['release_isolation'] = android.verify_release_isolation(library)
+        # Force the Android-only Files smoke to be linked, even before U8's app
+        # bootstrap reaches Files in the DSO. Never execute on a host/device here.
+        test_cmd = ['cargo', 'test', '--locked', '--lib', '--no-run',
+                    '--message-format=json', '--manifest-path', 'client/native/Cargo.toml',
+                    '--target', pin['target'], '--target-dir', str(target),
+                    '--no-default-features', '--features', profile]
+        code, stdout, stderr, seconds = common.run(test_cmd, env=env, timeout=1200)
+        (output / ('lock-test-' + profile + '.log')).write_bytes(stdout + stderr)
+        record['profiles'][profile]['lock_test'] = {'command': test_cmd, 'exit_code': code, 'seconds': seconds}
+        if code:
+            common.write_json(str(output / 'android-build.json'), record)
+            return code
+        artifacts = [json.loads(line) for line in stdout.splitlines() if line.startswith(b'{')]
+        tests = [a['executable'] for a in artifacts if a.get('reason') == 'compiler-artifact'
+                 and a.get('executable') and a['target']['name'] == 'sigrelay_native'
+                 and a.get('profile', {}).get('test')]
+        if len(tests) != 1:
+            raise ValueError('expected one linked Android native unit-test executable')
+        record['profiles'][profile]['lock_test'].update(android.verify_lock_test(tests[0], bins))
+    if args.network_config:
+        env['SIGRELAY_NETWORK_CONFIG'] = str(Path(args.network_config).resolve())
+    record['proto_app'] = android.build_proto_app(output, pin, bins, env, network=bool(args.network_config))
+    record['result'] = 'pass'
+    common.write_json(str(output / 'android-build.json'), record)
+    print('PASS: both native profiles; AArch64 ELF64; exact header exports; Android lock tests linked to flock; device/emulator execution pending (U10, owner\'s S23)')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

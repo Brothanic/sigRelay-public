@@ -1,0 +1,30 @@
+[package]
+name = "sigrelay-relay-edge"
+version = "0.1.0"
+edition = "2021"
+publish = false
+[features]
+default = ["v2-dev-2"]
+v2-dev-2 = ["sigrelay-wire/v2-dev-2", "sigrelay-relay-interface/v2-dev-2", "sigrelay-crypto/v2-dev-2"]
+v2-dev-2-proto = ["sigrelay-wire/v2-dev-2-proto", "sigrelay-relay-interface/v2-dev-2-proto", "sigrelay-crypto/v2-dev-2-proto"]
+[dependencies]
+sigrelay-wire.workspace = true
+sigrelay-relay-interface.workspace = true
+rustls = { version = "=0.23.46", default-features = false, features = ["std", "ring"] }
+zeroize = { version = "=1.9.0", default-features = false, features = ["alloc"] }
+sigrelay-crypto = { path = "../../core/crypto", default-features = false, features = ["relay-login"] }
+sigrelay-relay-hostclock = { path = "../hostclock" }
+
+[dev-dependencies]
+# Test-only generation of the peer-signed BOOTSTRAP fixture.
+ed25519-dalek = { version = "=3.0.0", default-features = false, features = ["alloc", "fast", "zeroize"] }
+ml-dsa = { path = "../../core/third_party/ml-dsa-0.1.1-sigrelay.2/source", version = "=0.1.1-sigrelay.2", default-features = false, features = ["alloc", "rand_core", "zeroize"] }
+rand = "=0.10.3"
+sigrelay-crypto = { path = "../../core/crypto", default-features = false, features = ["client", "relay-login", "proto-fixtures"] }
+subtle = "=2.6.1"
+sigrelay-native = { path = "../../client/native", default-features = false }
+rustls = { version = "=0.23.46", default-features = false, features = ["std", "ring", "tls12"] }
+sigrelay-relay-conformance = { path = "../conformance", default-features = false }
+
+[lints]
+workspace = true

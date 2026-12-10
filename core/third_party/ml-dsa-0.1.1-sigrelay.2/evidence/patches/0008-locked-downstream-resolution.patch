@@ -1,0 +1,48 @@
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -63,6 +63,16 @@
+ checksum = "c4512299f36f043ab09a583e57bceb5a5aab7a73db1805848e8fef3c9e8c78b3"
+ 
+ [[package]]
++name = "block-buffer"
++version = "0.12.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "d2f6c7dbe95a6ed67ad9f18e57daf93a2f034c524b99fd2b76d18fdfeb6660aa"
++dependencies = [
++ "hybrid-array",
++ "zeroize",
++]
++
++[[package]]
+ name = "bumpalo"
+ version = "3.20.2"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -254,7 +264,9 @@
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2"
+ dependencies = [
++ "block-buffer",
+  "crypto-common",
++ "zeroize",
+ ]
+ 
+ [[package]]
+@@ -466,7 +478,7 @@
+ 
+ [[package]]
+ name = "ml-dsa"
+-version = "0.1.1"
++version = "0.1.1-sigrelay.1"
+ dependencies = [
+  "const-oid",
+  "criterion",
+@@ -858,6 +870,9 @@
+ version = "0.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "3a0219bd7d979d58245a4f41f695e1ac9f8befdffadd7f61f1bae9e39abc6620"
++dependencies = [
++ "zeroize",
++]
+ 
+ [[package]]
+ name = "syn"

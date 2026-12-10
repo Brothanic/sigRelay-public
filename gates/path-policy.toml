@@ -1,0 +1,20 @@
+# Path policy (process 2.2: never committed). Reviewed check machinery, read by
+# scripts/lib/pathpolicy.py in the fast tier, --staged and scripts/merge.
+# Forbidden: `.env*` files (by name, never read), app binaries and build outputs (by
+# extension or folder, plus executable magic bytes), and generated `.bin` evidence
+# outside the released-vector prefixes. Existing tracked violations are cleanup debt
+# listed by exact path in gates/path-debt.txt (process 11.2 step 5 removes them).
+
+[forbid]
+extensions = [".apk", ".aab", ".ipa", ".exe", ".dll", ".so", ".dylib", ".a", ".o", ".obj", ".lib", ".msi",
+              ".dmg", ".pkg", ".class", ".jar", ".wasm", ".pdb", ".appx", ".msix", ".xcarchive", ".dSYM"]
+dirs = ["target", "build", ".dart_tool", "node_modules", "DerivedData", ".gradle", "Pods", "dist", "__pycache__"]
+dir_suffixes = [".app", ".xcarchive", ".framework", ".dSYM"]
+# Released vectors: reviewed data generated from the spec, with a hash manifest
+# (process 2.2 test-vectors/). Everything else named *.bin is generated evidence.
+bin_allowed_prefixes = ["test-vectors/"]
+
+[[archive]]
+path = "core/third_party/ml-dsa-0.1.1-sigrelay.2/evidence/ml-dsa-0.1.1.crate"
+sha384 = "eb5b9e93e108ba174846fcd9f4686444ed94406ba05648dee3f0314739c523ef57d7dddd1003eccaad70c3e07dbe0e21"
+reason = "Published upstream ML-DSA crate pinned in the vendoring evidence baseline"

@@ -1,0 +1,6 @@
+#!/bin/sh
+# sigRelay pre-commit hook (process 2.2): staged secret scan and fast size ratchet.
+# A convenience: hooks can be skipped, so scripts/check and scripts/merge are the gate.
+# Installed by scripts/install-hooks.
+top=$(git rev-parse --show-toplevel) || exit 1
+exec python3 -B "$top/scripts/check" --staged

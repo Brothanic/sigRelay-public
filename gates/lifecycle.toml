@@ -1,0 +1,32 @@
+# Lifecycle record (process 3.2, 3.2.1, 4). Reviewed check machinery: read by
+# scripts/check, scripts/merge and scripts/health (scripts/lib/lifecycle.py).
+#
+# [size_baseline] initialized_sha384: SHA-384 of gates/size-baseline.json as written by
+#   the one-time, cross-family-reviewed transition initialization. Set once; never
+#   changed. From then on the baseline may only lose entries or lower values, checked
+#   against the accepted base at merge and against HEAD in scripts/check.
+# [milestone]: the open milestone. `opened` is its opening checkpoint commit; `clean`
+#   is the clean-codebase checkpoint (UNSET until scripts/health reports clean). After
+#   `clean` is set, every baseline or known-failure entry blocks every merge. A change
+#   that replaces the milestone closes it: it may not keep known failures introduced
+#   since `opened`, nor baseline entries outside close_baseline_scope.
+# [debt] unknown_impact: the only tests allowed impact class "unknown" (manager
+#   decision 4, now empty after C07). It may only shrink.
+# [budget]: process 4 tier budgets, enforced once the clean checkpoint is set.
+
+[size_baseline]
+initialized_sha384 = "51691d29c3eba4dfe2c7d645f94ede7d486a8b3cd7c659b4706faaa5533f41ccc5be06172b7a70cd532921260d056c1b"
+
+[milestone]
+name = "transition"
+opened = "cdde9ff249035de3daed8828b553f604f548b6c3"   # tag ref/m8-023-step3-frozen
+clean = "UNSET"
+# No close-time exemptions: the baseline is empty and cannot gain entries.
+close_baseline_scope = []
+
+[debt]
+unknown_impact = []
+
+[budget]
+fast_seconds = 120
+full_seconds = 900

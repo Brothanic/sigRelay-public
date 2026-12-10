@@ -1,0 +1,3 @@
+# Qualified A0/U6 source build; flags remain in relay/postgres/build.py.
+version = "18.6"
+sha256 = "555610c24d53e4316da5b7d3fc25c279d96856d5e0e23ee308c328c5fa881d9f"

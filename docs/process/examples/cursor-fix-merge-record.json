@@ -1,0 +1,32 @@
+{
+  "source": "November 27, 2026 CURSOR-FIX merge record and final outcome (sanitized excerpt).",
+  "candidate": "1524cad352e595c73db98fc6c32d6bdc6e3fba74",
+  "reviewed_base": "a76ba5a322efcf53f4d5cccf47352063a9d6af4d",
+  "tree": "ccda909655380fbd930a1c0e660be474ed671e96",
+  "status": "Merge evidence was stored before main advanced. The outcome object below is a summary of the final result.",
+  "preparation": "reuse",
+  "long_obligations": [
+    "wire-decoder-fuzz-long",
+    "wire-proto-decoder-fuzz-long",
+    "store-snapshot-decoder-long",
+    "store-proto-snapshot-decoder-long",
+    "store-network-decoder-long"
+  ],
+  "checks": {
+    "full": {
+      "result": "pass",
+      "wall_seconds": 4556.7,
+      "record_sha384": "322f4671a3c6ced1c86bb0ff5997a09e726a282f56237708f6c2f5f91247d694befae52f88eaef41d186a68224ddf559"
+    },
+    "long": {
+      "result": "pass",
+      "wall_seconds": 51.0,
+      "record_sha384": "64594b9d3214a98ab2510115caf04d143a5a79a0a3f9031d1e982e5bd23254a08fed98021d036d9783e89de361c9cd23"
+    }
+  },
+  "outcome": {
+    "exit": 0,
+    "main": "fast-forwarded",
+    "main_actual": "1524cad352e595c73db98fc6c32d6bdc6e3fba74"
+  }
+}

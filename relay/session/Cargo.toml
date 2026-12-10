@@ -1,0 +1,19 @@
+[package]
+name = "sigrelay-session-public"
+version = "0.1.0"
+edition = "2021"
+publish = false
+[features]
+default = ["v2-dev-2"]
+v2-dev-2 = ["sigrelay-wire/v2-dev-2", "sigrelay-crypto/v2-dev-2", "sigrelay-relay-interface/v2-dev-2"]
+v2-dev-2-proto = ["sigrelay-wire/v2-dev-2-proto", "sigrelay-crypto/v2-dev-2-proto", "sigrelay-crypto/proto-fixtures", "sigrelay-relay-interface/v2-dev-2-proto"]
+[dependencies]
+zeroize = { version = "=1.9.0", features = ["alloc"] }
+sigrelay-wire.workspace = true
+sigrelay-relay-interface.workspace = true
+sigrelay-crypto = { path = "../../core/crypto", default-features = false, features = ["relay-login"] }
+[dev-dependencies]
+# Pair tests build public records from synthetic signers (D4-opus-03).
+sigrelay-crypto = { path = "../../core/crypto", default-features = false, features = ["client", "relay-login", "proto-fixtures"] }
+[lints]
+workspace = true
